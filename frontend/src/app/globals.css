@@ -1,0 +1,273 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #f7f8fc;
+  --foreground: #20243a;
+  --card: #ffffff;
+  --card-foreground: #20243a;
+  --popover: #ffffff;
+  --popover-foreground: #20243a;
+  --primary: #6258e8;
+  --primary-foreground: #ffffff;
+  --secondary: #f0efff;
+  --secondary-foreground: #5449d8;
+  --muted: #f3f4f9;
+  --muted-foreground: #85899d;
+  --accent: #f0efff;
+  --accent-foreground: #5449d8;
+  --destructive: #dc5468;
+  --border: #eaebf2;
+  --input: #e8e9f1;
+  --ring: #938bff;
+  --radius: 0.9rem;
+  --font-sans: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-geist-mono: "SFMono-Regular", Consolas, monospace;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #20243a;
+  --sidebar-primary: #6258e8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0efff;
+  --sidebar-accent-foreground: #5449d8;
+  --sidebar-border: #eaebf2;
+  --sidebar-ring: #938bff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+}
+
+.hero-photo {
+  background-image:
+    linear-gradient(90deg, rgba(28, 27, 74, 0.96) 0%, rgba(35, 33, 85, 0.87) 43%, rgba(37, 37, 84, 0.18) 100%),
+    url("https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=2000&q=85");
+  background-position: center, center 53%;
+  background-size: cover;
+}
+
+.destination-photo {
+  background-size: cover;
+  background-position: center;
+  transition: transform 650ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.destination-card:hover .destination-photo {
+  transform: scale(1.055);
+}
+
+.float-in {
+  animation: float-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.nav-link {
+  border-radius: 9999px;
+  padding: 9px 15px;
+  color: #777a8e;
+  font-size: 12px;
+  font-weight: 600;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+.nav-link:hover,
+.nav-link-active {
+  background: #f2f0ff;
+  color: #5d53d9;
+}
+
+.planner-field {
+  position: relative;
+  min-width: 0;
+  border: 1px solid #eeeff5;
+  border-radius: 13px;
+  padding: 10px 12px 5px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.planner-field:focus-within {
+  border-color: #c9c4ff;
+  box-shadow: 0 0 0 3px rgb(101 91 228 / 8%);
+}
+
+.planner-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9598aa;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+
+.field-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.section-eyebrow {
+  color: #7770df;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.section-title {
+  color: #282a43;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+
+.feature-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  transition: transform 220ms ease;
+}
+
+.group:hover .feature-icon {
+  transform: rotate(-5deg) scale(1.06);
+}
+
+.feature-violet {
+  background: #f0edff;
+  color: #7064e5;
+}
+
+.feature-blue {
+  background: #edf5ff;
+  color: #578dce;
+}
+
+.feature-amber {
+  background: #fff5e8;
+  color: #df9d42;
+}
+
+.feature-green {
+  background: #eaf7f1;
+  color: #56a889;
+}
+
+.feature-rose {
+  background: #fff0ef;
+  color: #df817c;
+}
+
+.day-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 35px;
+  height: 35px;
+  flex: 0 0 35px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.day-lavender {
+  background: #f0edff;
+  color: #7064e5;
+}
+
+.day-blue {
+  background: #edf5ff;
+  color: #578dce;
+}
+
+.day-peach {
+  background: #fff3e8;
+  color: #df9d42;
+}
+
+.map-panel {
+  background-color: #f4f4f0;
+  background-image:
+    radial-gradient(ellipse at 82% 18%, rgb(175 208 173 / 40%) 0 11%, transparent 11.5%),
+    radial-gradient(ellipse at 16% 78%, rgb(175 208 173 / 32%) 0 14%, transparent 14.5%),
+    linear-gradient(110deg, transparent 0 46%, rgb(219 229 242 / 85%) 46.5% 50%, transparent 50.5%),
+    linear-gradient(24deg, transparent 0 62%, rgb(219 229 242 / 85%) 62.5% 66%, transparent 66.5%);
+}
+
+.map-grid {
+  background-image: linear-gradient(28deg, transparent 48%, rgb(255 255 255 / 90%) 48.5% 50%, transparent 50.5%);
+  background-size: 110px 85px;
+  opacity: 0.9;
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
