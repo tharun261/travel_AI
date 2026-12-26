@@ -312,6 +312,45 @@
   opacity: 0.9;
 }
 
+.map-preview {
+  background-color: #e9f0e9;
+  background-image:
+    radial-gradient(ellipse at 76% 24%, rgb(150 192 157 / 34%) 0 13%, transparent 13.5%),
+    radial-gradient(ellipse at 18% 78%, rgb(160 197 164 / 30%) 0 15%, transparent 15.5%),
+    linear-gradient(24deg, transparent 46%, rgb(255 255 255 / 86%) 46.5% 48%, transparent 48.5%),
+    linear-gradient(112deg, transparent 52%, rgb(255 255 255 / 90%) 52.5% 54%, transparent 54.5%);
+}
+
+.map-preview-road {
+  position: absolute;
+  height: 7px;
+  border: 2px solid rgb(255 255 255 / 90%);
+  border-radius: 9999px;
+  background: #d4dce8;
+  box-shadow: 0 1px 3px rgb(56 65 77 / 10%);
+}
+
+.map-preview-road-one {
+  top: 44%;
+  left: -5%;
+  width: 70%;
+  transform: rotate(-19deg);
+}
+
+.map-preview-road-two {
+  top: 65%;
+  right: -6%;
+  width: 64%;
+  transform: rotate(-34deg);
+}
+
+.map-preview-road-three {
+  top: 23%;
+  right: 5%;
+  width: 39%;
+  transform: rotate(25deg);
+}
+
 @keyframes float-in {
   from {
     opacity: 0;

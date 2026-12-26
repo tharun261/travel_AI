@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
+import Link from "next/link";
 import {
   ArrowDownUp,
   ArrowRight,
@@ -68,6 +69,7 @@ import {
 } from "@/components/ui/tabs";
 import {
   destinations,
+  destinationSlug,
   features,
   sampleDays,
   tripPreferences,
@@ -77,6 +79,7 @@ import {
   StaggerContainer,
   StaggerItem,
 } from "@/components/scroll-motion";
+import { LocationSearch } from "@/components/location-search";
 
 const imageForTrip =
   "https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1800&q=85";
@@ -804,6 +807,7 @@ export function TravelMateDashboard() {
               Explore all <ArrowRight size={14} />
             </a>
           </div>
+          <LocationSearch />
           <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {destinations.map((place) => {
               const isSaved = savedDestinations.includes(place.name);
@@ -837,9 +841,12 @@ export function TravelMateDashboard() {
                     <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white">
                       <div>
                         <p className="text-[10px] font-medium text-white/80">{place.country}</p>
-                        <h3 className="mt-0.5 text-[24px] font-semibold tracking-[-0.04em]">
+                        <Link
+                          href={`/locations/${destinationSlug(place.name)}`}
+                          className="mt-0.5 block text-[24px] font-semibold tracking-[-0.04em] transition-colors hover:text-[#dedbff]"
+                        >
                           {place.name}
-                        </h3>
+                        </Link>
                       </div>
                       <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-black/25 px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur-sm">
                         <Star size={12} fill="#ffd46a" className="text-[#ffd46a]" /> {place.rating}

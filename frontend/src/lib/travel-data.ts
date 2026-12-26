@@ -119,6 +119,14 @@ export const destinations: Destination[] = [
   },
 ];
 
+export function destinationSlug(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function getDestinationBySlug(slug: string) {
+  return destinations.find((destination) => destinationSlug(destination.name) === slug);
+}
+
 export const tripPreferences = [
   "Nature",
   "Foodie",
