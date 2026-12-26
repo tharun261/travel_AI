@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import {
   ArrowDownUp,
   ArrowRight,
@@ -71,6 +72,11 @@ import {
   sampleDays,
   tripPreferences,
 } from "@/lib/travel-data";
+import {
+  FadeIn,
+  StaggerContainer,
+  StaggerItem,
+} from "@/components/scroll-motion";
 
 const imageForTrip =
   "https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1800&q=85";
@@ -88,6 +94,7 @@ const budgetBreakdown: {
 ];
 
 export function TravelMateDashboard() {
+  const shouldReduceMotion = useReducedMotion();
   const [origin, setOrigin] = useState("New Delhi");
   const [destination, setDestination] = useState("Mumbai");
   const [duration, setDuration] = useState("3");
@@ -112,6 +119,26 @@ export function TravelMateDashboard() {
         year: "numeric",
       })
     : "Choose a date";
+  const heroContainerVariants: Variants = {
+    hidden: {},
+    visible: {
+      transition: {
+        delayChildren: shouldReduceMotion ? 0 : 0.15,
+        staggerChildren: shouldReduceMotion ? 0 : 0.12,
+      },
+    },
+  };
+  const heroItemVariants: Variants = {
+    hidden: {
+      opacity: shouldReduceMotion ? 1 : 0,
+      y: shouldReduceMotion ? 0 : 18,
+    },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.6, ease: "easeOut" },
+    },
+  };
   const tripSummary: { icon: LucideIcon; value: string }[] = [
     {
       icon: CalendarDays,
@@ -151,8 +178,8 @@ export function TravelMateDashboard() {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f7f8fc]">
-      <header className="sticky top-0 z-40 border-b border-[#ececf3] bg-white/90 backdrop-blur-xl">
+    <main className="ambient-background min-h-screen overflow-hidden">
+      <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 shadow-[0_8px_30px_rgba(36,39,79,0.04)] backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1320px] items-center justify-between px-5 sm:px-8 lg:px-10">
           <a
             href="#home"
@@ -240,22 +267,43 @@ export function TravelMateDashboard() {
           id="home"
           className="hero-photo relative mt-7 min-h-[348px] overflow-hidden rounded-[30px] px-7 py-9 text-white shadow-[0_22px_55px_rgba(48,43,117,0.18)] sm:px-10 sm:py-11 lg:mt-9 lg:min-h-[368px] lg:px-14"
         >
+          <motion.div
+            aria-hidden="true"
+            className="hero-backdrop absolute inset-0"
+            initial={
+              shouldReduceMotion ? { scale: 1, y: 0 } : { scale: 1.06, y: 8 }
+            }
+            animate={{ scale: 1, y: 0 }}
+            transition={{ duration: 1.15, ease: "easeOut" }}
+          />
           <div className="absolute -right-12 -top-20 size-72 rounded-full border border-white/10" />
           <div className="absolute -right-1 top-5 size-52 rounded-full border border-white/10" />
-          <div className="relative z-10 max-w-[580px]">
+          <motion.div
+            className="relative z-10 max-w-[580px]"
+            initial="hidden"
+            animate="visible"
+            variants={heroContainerVariants}
+          >
+            <motion.div variants={heroItemVariants}>
             <Badge className="mb-5 gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.16em] text-white backdrop-blur-md hover:bg-white/10">
               <Sparkles size={12} />
               YOUR PERSONAL TRAVEL COPILOT
             </Badge>
+            </motion.div>
+            <motion.div variants={heroItemVariants}>
             <h1 className="max-w-[550px] text-[38px] leading-[1.08] font-semibold tracking-[-0.055em] sm:text-[48px] lg:text-[54px]">
               The world is big.
               <br />
               <span className="text-[#c9c4ff]">Your plans can be simple.</span>
             </h1>
+            </motion.div>
+            <motion.div variants={heroItemVariants}>
             <p className="mt-4 max-w-[420px] text-[14px] leading-6 text-white/75 sm:text-[15px]">
               Tell us what feels like you. We’ll take care of the little details
               that make a trip unforgettable.
             </p>
+            </motion.div>
+            <motion.div variants={heroItemVariants}>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <a
                 href="#planner"
@@ -283,7 +331,8 @@ export function TravelMateDashboard() {
                 Made for curious people
               </span>
             </div>
-          </div>
+            </motion.div>
+          </motion.div>
           <div className="absolute bottom-7 right-8 hidden rounded-2xl border border-white/20 bg-white/10 px-4 py-3 shadow-xl backdrop-blur-lg lg:block">
             <div className="flex items-center gap-3">
               <span className="flex size-9 items-center justify-center rounded-xl bg-white/15">
@@ -298,7 +347,8 @@ export function TravelMateDashboard() {
         </section>
 
         <section id="planner" className="relative z-20 -mt-7 px-0 sm:px-5 lg:px-10">
-          <Card className="overflow-visible rounded-[24px] border-white bg-white shadow-[0_16px_45px_rgba(32,36,68,0.10)]">
+          <FadeIn>
+          <Card className="glass-surface overflow-visible rounded-[24px] border bg-white/80">
             <CardHeader className="flex flex-row items-start justify-between gap-4 px-5 pb-1 pt-6 sm:px-8 sm:pt-7">
               <div>
                 <div className="flex items-center gap-2">
@@ -444,7 +494,7 @@ export function TravelMateDashboard() {
                             type="button"
                             onClick={() => togglePreference(preference)}
                             aria-pressed={selected}
-                            className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                            className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(99,91,220,0.12)] ${
                               selected
                                 ? "border-[#d7d2ff] bg-[#f3f1ff] text-[#5c51db]"
                                 : "border-[#ececf2] bg-white text-[#777b90] hover:border-[#d7d2ff] hover:text-[#5c51db]"
@@ -497,6 +547,7 @@ export function TravelMateDashboard() {
               </form>
             </CardContent>
           </Card>
+          </FadeIn>
         </section>
 
         <section className="mt-14 sm:mt-[72px]" aria-labelledby="features-heading">
@@ -511,26 +562,25 @@ export function TravelMateDashboard() {
               Made for your kind of trip <Sparkles size={13} className="text-[#7569e8]" />
             </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <StaggerContainer className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {features.map(({ title, description, icon: Icon, tone }) => (
-              <Card
-                key={title}
-                className="group rounded-[18px] border-[#eeeff5] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#dedbff] hover:shadow-[0_14px_32px_rgba(60,56,120,0.08)]"
-              >
-                <CardContent className="p-5">
-                  <span className={`feature-icon feature-${tone}`}>
-                    <Icon size={19} strokeWidth={1.9} />
-                  </span>
-                  <h3 className="mt-4 text-[13px] font-bold tracking-[-0.02em] text-[#2c2d45]">
-                    {title}
-                  </h3>
-                  <p className="mt-1.5 text-[11px] leading-[1.65] text-[#85889b]">
-                    {description}
-                  </p>
-                </CardContent>
-              </Card>
+              <StaggerItem key={title} className="h-full">
+                <Card className="group h-full rounded-[18px] border-[#eeeff5] bg-white/90 transition duration-300 hover:-translate-y-1.5 hover:border-[#c9c4ff] hover:shadow-[0_16px_36px_rgba(99,91,220,0.12)]">
+                  <CardContent className="p-5">
+                    <span className={`feature-icon feature-${tone}`}>
+                      <Icon size={19} strokeWidth={1.9} />
+                    </span>
+                    <h3 className="mt-4 text-[13px] font-bold tracking-[-0.02em] text-[#2c2d45]">
+                      {title}
+                    </h3>
+                    <p className="section-subtitle mt-1.5 text-[11px] text-[#85889b]">
+                      {description}
+                    </p>
+                  </CardContent>
+                </Card>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerContainer>
         </section>
 
         <section id="my-trips" className="mt-14 scroll-mt-24 sm:mt-[72px]">
@@ -538,7 +588,7 @@ export function TravelMateDashboard() {
             <div>
               <p className="section-eyebrow">A LITTLE INSPIRATION</p>
               <h2 className="section-title mt-2">Your next trip, taking shape</h2>
-              <p className="mt-1.5 text-[12px] text-[#878a9e]">
+              <p className="section-subtitle mt-1.5 text-[12px] text-[#878a9e]">
                 A sample plan to show you what a thoughtful getaway can look like.
               </p>
             </div>
@@ -546,9 +596,10 @@ export function TravelMateDashboard() {
               <Sparkles size={12} className="mr-1" /> Aanya’s 3-day city escape
             </Badge>
           </div>
-          <Card className="overflow-hidden rounded-[24px] border-[#eeeff5] bg-white shadow-[0_8px_28px_rgba(37,39,73,0.04)]">
+          <FadeIn>
+          <Card className="overflow-hidden rounded-[24px] border-[#eeeff5] bg-white/90 shadow-[0_8px_28px_rgba(37,39,73,0.04)]">
             <div className="grid lg:grid-cols-[0.82fr_1.18fr]">
-              <div className="relative min-h-[230px] overflow-hidden lg:min-h-full">
+              <FadeIn direction="left" className="relative min-h-[230px] overflow-hidden lg:min-h-full">
                 <div
                   className="absolute inset-0 bg-cover bg-center"
                   style={{ backgroundImage: `url("${imageForTrip}")` }}
@@ -575,8 +626,8 @@ export function TravelMateDashboard() {
                     </span>
                   </div>
                 </div>
-              </div>
-              <div className="p-5 sm:p-7 lg:p-8">
+              </FadeIn>
+              <FadeIn direction="right" className="p-5 sm:p-7 lg:p-8">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
                     <p className="text-[10px] font-bold tracking-[0.14em] text-[#9093a5]">
@@ -611,11 +662,11 @@ export function TravelMateDashboard() {
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value="itinerary" className="mt-0">
-                    <div className="space-y-0.5">
+                    <StaggerContainer className="space-y-0.5">
                       {sampleDays.map((day, index) => {
                         const Icon = day.icon;
                         return (
-                          <div key={day.day} className="relative flex gap-3 pb-4 last:pb-0">
+                          <StaggerItem key={day.day} className="relative flex gap-3 pb-4 last:pb-0">
                             {index < sampleDays.length - 1 && (
                               <span className="absolute left-[17px] top-10 h-[calc(100%-30px)] w-px bg-[#e9e9f2]" />
                             )}
@@ -638,10 +689,10 @@ export function TravelMateDashboard() {
                                 {day.place} <span className="mx-1">·</span> {day.detail}
                               </p>
                             </div>
-                          </div>
+                          </StaggerItem>
                         );
                       })}
-                    </div>
+                    </StaggerContainer>
                   </TabsContent>
                   <TabsContent value="map" className="mt-0">
                     <div className="map-panel relative flex min-h-[245px] overflow-hidden rounded-[18px] border border-[#ececf2]">
@@ -734,9 +785,10 @@ export function TravelMateDashboard() {
                     </div>
                   </TabsContent>
                 </Tabs>
-              </div>
+              </FadeIn>
             </div>
           </Card>
+          </FadeIn>
         </section>
 
         <section id="explore" className="mt-14 scroll-mt-24 sm:mt-[72px]">
@@ -752,14 +804,12 @@ export function TravelMateDashboard() {
               Explore all <ArrowRight size={14} />
             </a>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {destinations.map((place) => {
               const isSaved = savedDestinations.includes(place.name);
               return (
-                <Card
-                  key={place.name}
-                  className="destination-card group overflow-hidden rounded-[20px] border-[#eeeff5] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(35,38,72,0.10)]"
-                >
+                <StaggerItem key={place.name} className="h-full">
+                <Card className="destination-card group h-full overflow-hidden rounded-[20px] border-[#eeeff5] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#d8d4ff] hover:shadow-[0_16px_36px_rgba(35,38,72,0.10)]">
                   <div className="relative h-[190px] overflow-hidden sm:h-[210px]">
                     <div
                       className="destination-photo absolute inset-0"
@@ -767,7 +817,7 @@ export function TravelMateDashboard() {
                       role="img"
                       aria-label={`Scenic view of ${place.name}`}
                     />
-                    <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-black/10" />
+                    <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/5 to-black/10" />
                     <Badge className="absolute left-4 top-4 rounded-full border border-white/25 bg-white/20 px-2.5 py-1 text-[9px] font-bold tracking-[0.12em] text-white backdrop-blur-md hover:bg-white/20">
                       {place.tag}
                     </Badge>
@@ -776,7 +826,7 @@ export function TravelMateDashboard() {
                       onClick={() => toggleSaved(place.name)}
                       aria-label={isSaved ? `Unsave ${place.name}` : `Save ${place.name}`}
                       aria-pressed={isSaved}
-                      className={`absolute right-4 top-4 flex size-9 items-center justify-center rounded-full backdrop-blur-md transition ${
+                      className={`absolute right-4 top-4 flex size-9 items-center justify-center rounded-full backdrop-blur-md transition duration-300 hover:scale-110 ${
                         isSaved
                           ? "bg-[#fff] text-[#e27383]"
                           : "border border-white/30 bg-white/20 text-white hover:bg-white/35"
@@ -805,15 +855,16 @@ export function TravelMateDashboard() {
                         document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" });
                       }}
                       aria-label={`Plan a trip to ${place.name}`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#eeeef5] text-[#6661d9] transition hover:border-[#d7d3ff] hover:bg-[#f4f2ff]"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#eeeef5] text-[#6661d9] transition duration-300 hover:scale-110 hover:border-[#d7d3ff] hover:bg-[#f4f2ff]"
                     >
                       <ArrowUpRight size={15} />
                     </button>
                   </CardContent>
                 </Card>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerContainer>
         </section>
 
         <section
@@ -822,7 +873,10 @@ export function TravelMateDashboard() {
         >
           <div className="absolute -right-8 -top-24 size-64 rounded-full border border-white/10" />
           <div className="absolute -right-4 -top-16 size-44 rounded-full border border-white/10" />
-          <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <FadeIn
+            direction="scale"
+            className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center"
+          >
             <div className="flex items-start gap-4">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-[#e1ddff] backdrop-blur">
                 <Bot size={23} />
@@ -844,7 +898,7 @@ export function TravelMateDashboard() {
             >
               <Bot size={15} /> Chat with AI <ArrowRight size={14} />
             </Button>
-          </div>
+          </FadeIn>
         </section>
 
         <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#e9eaf1] pt-6 text-center sm:flex-row sm:text-left">
@@ -923,6 +977,6 @@ export function TravelMateDashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+      </main>
   );
 }

@@ -48,7 +48,7 @@
 }
 
 :root {
-  --background: #f7f8fc;
+  --background: #f8faff;
   --foreground: #20243a;
   --card: #ffffff;
   --card-foreground: #20243a;
@@ -67,7 +67,7 @@
   --input: #e8e9f1;
   --ring: #938bff;
   --radius: 0.9rem;
-  --font-sans: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-sans: var(--font-poppins), "Segoe UI", Arial, sans-serif;
   --font-geist-mono: "SFMono-Regular", Consolas, monospace;
   --sidebar: #ffffff;
   --sidebar-foreground: #20243a;
@@ -91,6 +91,15 @@
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
   }
+  h1,
+  h2,
+  h3,
+  h4,
+  button,
+  input,
+  select {
+    font-family: var(--font-sans);
+  }
   button,
   input,
   select {
@@ -98,12 +107,43 @@
   }
 }
 
+.ambient-background {
+  isolation: isolate;
+  background: transparent;
+}
+
+.ambient-background::before {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 4% 3%, rgb(99 102 241 / 10%), transparent 31%),
+    radial-gradient(ellipse at 96% 20%, rgb(6 182 212 / 8%), transparent 29%),
+    radial-gradient(ellipse at 92% 78%, rgb(168 85 247 / 8%), transparent 33%),
+    linear-gradient(180deg, #f8faff 0%, #ffffff 36%, rgb(245 243 255 / 60%) 70%, #f8faff 100%);
+}
+
 .hero-photo {
+  isolation: isolate;
+  background: #29275d;
+}
+
+.hero-backdrop {
   background-image:
-    linear-gradient(90deg, rgba(28, 27, 74, 0.96) 0%, rgba(35, 33, 85, 0.87) 43%, rgba(37, 37, 84, 0.18) 100%),
+    linear-gradient(90deg, rgb(22 21 65 / 97%) 0%, rgb(35 32 86 / 88%) 42%, rgb(37 37 84 / 14%) 100%),
     url("https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=2000&q=85");
   background-position: center, center 53%;
   background-size: cover;
+}
+
+.hero-backdrop::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+  inset: 45% 0 0;
+  background: linear-gradient(180deg, transparent, rgb(31 29 80 / 42%));
 }
 
 .destination-photo {
@@ -114,6 +154,13 @@
 
 .destination-card:hover .destination-photo {
   transform: scale(1.055);
+}
+
+.glass-surface {
+  border-color: rgb(255 255 255 / 72%);
+  background: rgb(255 255 255 / 80%);
+  box-shadow: 0 16px 45px rgb(32 36 68 / 10%);
+  backdrop-filter: blur(14px);
 }
 
 .float-in {
@@ -176,8 +223,12 @@
   color: #282a43;
   font-size: 23px;
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.05em;
   line-height: 1.2;
+}
+
+.section-subtitle {
+  line-height: 1.75;
 }
 
 .feature-icon {
@@ -191,7 +242,7 @@
 }
 
 .group:hover .feature-icon {
-  transform: rotate(-5deg) scale(1.06);
+  transform: rotate(-5deg) scale(1.09);
 }
 
 .feature-violet {
@@ -265,6 +316,18 @@
   from {
     opacity: 0;
     transform: translateY(14px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+    }
   }
   to {
     opacity: 1;
