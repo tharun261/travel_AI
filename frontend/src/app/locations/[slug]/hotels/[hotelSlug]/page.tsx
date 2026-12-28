@@ -58,10 +58,10 @@ async function HotelPageContent({
     slug: hotelSlug,
     name: "Hotel listing",
     rating: "—",
-    reviewCount: "Loading Google Places details",
+    reviewCount: "Loading Geoapify place details",
     price: "Price unavailable",
     address: "Address unavailable",
-    description: "Fetching the latest hotel information from Google Places.",
+    description: "Fetching the latest hotel information.",
     amenities: [],
     menu: [],
   };
@@ -69,7 +69,7 @@ async function HotelPageContent({
     <HotelDetail
       location={location}
       hotel={hotel}
-      googlePlaceId={hotelSlug}
+      geoapifyPlaceId={hotelSlug}
       searchQuery={q}
     />
   );

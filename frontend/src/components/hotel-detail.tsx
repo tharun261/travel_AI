@@ -20,17 +20,17 @@ import { requestBackend, type PlaceDetails } from "@/lib/backend-api";
 export function HotelDetail({
   location,
   hotel,
-  googlePlaceId,
+  geoapifyPlaceId,
   searchQuery,
 }: {
   location: LocationContent;
   hotel: Hotel;
-  googlePlaceId?: string;
+  geoapifyPlaceId?: string;
   searchQuery?: string;
 }) {
   const [placeDetails, setPlaceDetails] = useState<PlaceDetails | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(Boolean(googlePlaceId));
+  const [detailsLoading, setDetailsLoading] = useState(Boolean(geoapifyPlaceId));
   const destination = location.destination;
   const activeHotel = placeDetails
     ? {
@@ -39,7 +39,7 @@ export function HotelDetail({
         rating: placeDetails.rating?.toFixed(1) ?? "—",
         reviewCount:
           placeDetails.user_rating_count == null
-            ? "No Google ratings yet"
+            ? "Google ratings unavailable"
             : `${placeDetails.user_rating_count.toLocaleString()} Google ratings`,
         price:
           placeDetails.price_level
@@ -47,17 +47,17 @@ export function HotelDetail({
             .replaceAll("_", " ") ?? "Price unavailable",
         address: placeDetails.address ?? "Address unavailable",
         description:
-          placeDetails.editorial_summary ?? "Google Places listing.",
+          placeDetails.editorial_summary ?? "Geoapify place listing.",
       }
     : hotel;
   const hotelMapQuery = placeDetails
     ? `${activeHotel.name}, ${activeHotel.address}`
-    : googlePlaceId
+    : geoapifyPlaceId
       ? searchQuery || `${destination.name}, ${destination.country}`
       : `${activeHotel.name}, ${activeHotel.address}`;
 
   useEffect(() => {
-    const placeId = googlePlaceId;
+    const placeId = geoapifyPlaceId;
     if (!placeId) return;
     const controller = new AbortController();
 
@@ -75,7 +75,7 @@ export function HotelDetail({
           setDetailsError(
             error instanceof Error
               ? error.message
-              : "Could not load Google Places hotel details.",
+              : "Could not load hotel details.",
           );
         }
       } finally {
@@ -85,7 +85,7 @@ export function HotelDetail({
 
     void loadDetails(placeId);
     return () => controller.abort();
-  }, [googlePlaceId]);
+  }, [geoapifyPlaceId]);
 
   return (
     <main className="ambient-background min-h-screen">
@@ -130,7 +130,7 @@ export function HotelDetail({
             }}
           >
             <span className="absolute left-5 top-5 rounded-full border border-white/30 bg-white/85 px-3 py-1.5 text-[9px] font-bold tracking-[0.12em] text-[#665cdc] backdrop-blur">
-              {placeDetails ? "GOOGLE PLACES HOTEL" : googlePlaceId ? "GOOGLE PLACES LISTING" : "SAMPLE HOTEL PROFILE"}
+              {placeDetails ? "HYBRID HOTEL DETAILS" : geoapifyPlaceId ? "GEOAPIFY LISTING" : "SAMPLE HOTEL PROFILE"}
             </span>
             <div className="absolute bottom-6 left-6 right-6 text-white">
               <p className="text-[11px] font-medium text-white/75">
@@ -145,7 +145,11 @@ export function HotelDetail({
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff8e8] px-3 py-1.5 text-[12px] font-bold text-[#856523]">
                 <Star size={14} fill="currentColor" className="text-[#f2b94b]" />
-                {activeHotel.rating === "—" ? "Not rated" : activeHotel.rating}
+                {activeHotel.rating === "—"
+                  ? placeDetails
+                    ? "Rating unavailable"
+                    : "Not rated"
+                  : activeHotel.rating}
               </span>
               <span className="text-[11px] text-[#9396a8]">{activeHotel.reviewCount}</span>
               <span className="rounded-full bg-[#f2f0ff] px-3 py-1.5 text-[10px] font-semibold text-[#6258d8]">
@@ -197,6 +201,26 @@ export function HotelDetail({
                 View Google listing <ArrowUpRight size={13} />
               </a>
             )}
+            {placeDetails?.map_uri && (
+              <a
+                href={placeDetails.map_uri}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex w-fit items-center gap-1.5 text-[11px] font-semibold text-[#6258d8] hover:underline"
+              >
+                View OpenStreetMap <ArrowUpRight size={13} />
+              </a>
+            )}
+            {placeDetails?.opening_hours && (
+              <p className="mt-3 text-[11px] leading-5 text-[#777a8f]">
+                Hours listed in OpenStreetMap data: {placeDetails.opening_hours}
+              </p>
+            )}
+            {placeDetails?.google_enrichment_error && (
+              <p className="mt-4 rounded-xl border border-[#f1e6c8] bg-[#fffbf1] px-3.5 py-3 text-[10px] leading-5 text-[#8d7444]">
+                {placeDetails.google_enrichment_error}
+              </p>
+            )}
             {detailsLoading && (
               <p className="mt-4 animate-pulse text-[10px] font-semibold text-[#6b60df]">
                 Loading live hotel details…
@@ -207,7 +231,7 @@ export function HotelDetail({
                 Could not load live hotel details: {detailsError}
               </p>
             )}
-            {!googlePlaceId && (
+            {!geoapifyPlaceId && (
               <p className="mt-5 rounded-xl border border-[#f1e6c8] bg-[#fffbf1] px-3.5 py-3 text-[10px] leading-5 text-[#8d7444]">
                 Preview only: ratings, prices, amenities, and menu items are sample
                 data and should be replaced with verified hotel information.
@@ -232,14 +256,14 @@ export function HotelDetail({
                   DINING
                 </p>
                 <h2 className="text-[18px] font-bold tracking-[-0.04em] text-[#2b2d47]">
-                  {googlePlaceId ? "Menu information" : "Menu preview"}
+                  {geoapifyPlaceId ? "Menu information" : "Menu preview"}
                 </h2>
               </div>
             </div>
             <p className="mt-2 text-[10px] leading-5 text-[#8a8d9e]">
               {placeDetails
                 ? placeDetails.menu_note
-                : googlePlaceId
+                : geoapifyPlaceId
                   ? detailsLoading
                     ? "Checking for an official menu source…"
                     : "Menu information is unavailable until live hotel details can be loaded."
@@ -277,7 +301,7 @@ export function HotelDetail({
                   </a>
                 ) : placeDetails?.website_uri ? (
                   <>
-                    No structured menu is available from Google Places. Check the{" "}
+                    No structured menu is available from the place providers. Check the{" "}
                     <a
                       href={placeDetails.website_uri}
                       target="_blank"
@@ -290,7 +314,7 @@ export function HotelDetail({
                   </>
                 ) : placeDetails ? (
                   "No verified menu link is available. Contact the hotel to confirm current dining information."
-                ) : googlePlaceId ? (
+                ) : geoapifyPlaceId ? (
                   "No live menu link is available. Check back after hotel details load."
                 ) : (
                   "Live menus and hotel reviews can be added when the data source is connected."

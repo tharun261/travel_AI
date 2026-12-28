@@ -1,0 +1,371 @@
+import asyncio
+import math
+from typing import Any
+
+import httpx
+
+from app.config import Settings
+from app.google_places import GooglePlacesError, GooglePlacesService
+from app.schemas import (
+    Coordinates,
+    DestinationCenter,
+    NearbyPlaces,
+    Place,
+    PlaceDetails,
+)
+
+
+GEOAPIFY_ROOT = "https://api.geoapify.com"
+INDIA_BOUNDS = {
+    "west": 68.0,
+    "south": 6.5,
+    "east": 97.5,
+    "north": 35.7,
+}
+NEARBY_CATEGORIES = {
+    "transport": ["public_transport", "railway", "airport"],
+    "rest_stops": [
+        "catering.cafe",
+        "catering.restaurant",
+        "leisure.park",
+        "tourism",
+    ],
+    "hotels": [
+        "accommodation.hotel",
+        "accommodation.guest_house",
+        "accommodation.hostel",
+        "accommodation.motel",
+    ],
+}
+DISCOVERY_CATEGORIES = ["tourism", "leisure", "natural"]
+
+
+class GeoapifyError(Exception):
+    def __init__(self, message: str, status_code: int = 502) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class GeoapifyPlacesService:
+    def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
+        self.client = client
+        self.settings = settings
+
+    async def search(
+        self,
+        destination: str,
+        radius_km: float,
+        india_query: str,
+        include_india_discovery: bool,
+    ) -> dict[str, Any]:
+        center = await self._find_destination_center(destination)
+        nearby_coroutines = {
+            category: self._search_nearby(
+                categories=categories,
+                center=center.location,
+                radius_meters=radius_km * 1000,
+            )
+            for category, categories in NEARBY_CATEGORIES.items()
+        }
+        if include_india_discovery:
+            nearby_coroutines["india_discovery"] = self._search_india(india_query)
+
+        results = await asyncio.gather(*nearby_coroutines.values())
+        grouped = dict(zip(nearby_coroutines, results, strict=True))
+        nearby = NearbyPlaces(
+            transport=grouped["transport"],
+            rest_stops=grouped["rest_stops"],
+            hotels=grouped["hotels"],
+        )
+        india_places = grouped.get("india_discovery", [])
+
+        return {
+            "destination": center,
+            "radius_km": radius_km,
+            "nearby": nearby,
+            "india_discovery": india_places,
+            "lesser_known_places": [],
+            "lesser_known_rule": (
+                "Geoapify does not provide review counts to identify lesser-known "
+                "places using the previous rating/review heuristic."
+            ),
+        }
+
+    async def get_details(self, place_id: str) -> PlaceDetails:
+        self._require_api_key()
+        response = await self._get(
+            f"{GEOAPIFY_ROOT}/v2/place-details",
+            params={"id": place_id, "apiKey": self.settings.geoapify_api_key},
+        )
+        payload = self._parse_response(response, "Geoapify place details")
+        features = payload.get("features", [])
+        if not features:
+            raise GeoapifyError("Geoapify did not find details for this place.", 404)
+
+        details = self._place_from_feature(features[0], details=True)
+        if not self.settings.google_maps_api_key.strip():
+            details.google_enrichment_error = (
+                "Google Places enrichment is not configured. Add "
+                "GOOGLE_MAPS_API_KEY in backend/.env to show ratings and reviews."
+            )
+            return details
+
+        try:
+            google_details = await GooglePlacesService(
+                self.client,
+                self.settings,
+            ).get_details_by_text(details.name, details.address)
+        except GooglePlacesError as error:
+            details.google_enrichment_error = str(error)
+            return details
+
+        if google_details is None:
+            details.google_enrichment_error = (
+                "Google Places did not find a matching listing for this place."
+            )
+            return details
+
+        details.rating = google_details.rating
+        details.user_rating_count = google_details.user_rating_count
+        details.price_level = google_details.price_level
+        details.google_maps_uri = google_details.google_maps_uri
+        details.website_uri = details.website_uri or google_details.website_uri
+        details.national_phone_number = (
+            details.national_phone_number or google_details.national_phone_number
+        )
+        details.reviews = google_details.reviews
+        return details
+
+    async def _find_destination_center(self, destination: str) -> DestinationCenter:
+        self._require_api_key()
+        response = await self._get(
+            f"{GEOAPIFY_ROOT}/v1/geocode/search",
+            params={
+                "text": destination,
+                "format": "json",
+                "limit": 1,
+                "apiKey": self.settings.geoapify_api_key,
+            },
+        )
+        payload = self._parse_response(response, "Geoapify destination lookup")
+        results = payload.get("results", [])
+        if not results:
+            raise GeoapifyError(
+                f"Geoapify did not find a location for '{destination}'.", 404
+            )
+
+        result = results[0]
+        latitude = result.get("lat")
+        longitude = result.get("lon")
+        if not isinstance(latitude, (int, float)) or not isinstance(
+            longitude, (int, float)
+        ):
+            raise GeoapifyError(
+                "Geoapify found the destination but returned no coordinates.", 502
+            )
+        return DestinationCenter(
+            name=result.get("name") or destination,
+            address=result.get("formatted"),
+            location=Coordinates(latitude=latitude, longitude=longitude),
+        )
+
+    async def _search_nearby(
+        self,
+        categories: list[str],
+        center: Coordinates,
+        radius_meters: float,
+    ) -> list[Place]:
+        response = await self._get(
+            f"{GEOAPIFY_ROOT}/v2/places",
+            params={
+                "categories": ",".join(categories),
+                "filter": (
+                    f"circle:{center.longitude},{center.latitude},{radius_meters}"
+                ),
+                "bias": f"proximity:{center.longitude},{center.latitude}",
+                "limit": 20,
+                "apiKey": self.settings.geoapify_api_key,
+            },
+        )
+        payload = self._parse_response(response, "Geoapify nearby places search")
+        return [
+            self._place_from_feature(feature, center=center)
+            for feature in payload.get("features", [])
+        ]
+
+    async def _search_india(self, query: str) -> list[Place]:
+        response = await self._get(
+            f"{GEOAPIFY_ROOT}/v2/places",
+            params={
+                "categories": ",".join(DISCOVERY_CATEGORIES),
+                "filter": (
+                    f"rect:{INDIA_BOUNDS['west']},{INDIA_BOUNDS['south']},"
+                    f"{INDIA_BOUNDS['east']},{INDIA_BOUNDS['north']}"
+                ),
+                "name": query,
+                "limit": 20,
+                "apiKey": self.settings.geoapify_api_key,
+            },
+        )
+        payload = self._parse_response(response, "Geoapify India search")
+        return [
+            self._place_from_feature(feature)
+            for feature in payload.get("features", [])
+        ]
+
+    def _place_from_feature(
+        self,
+        feature: dict[str, Any],
+        center: Coordinates | None = None,
+        details: bool = False,
+    ) -> Place | PlaceDetails:
+        properties = feature.get("properties", feature)
+        datasource = properties.get("datasource") or {}
+        raw = datasource.get("raw") or {}
+        contact = properties.get("contact") or {}
+        if not isinstance(raw, dict):
+            raw = {}
+        if not isinstance(contact, dict):
+            contact = {}
+        latitude = properties.get("lat")
+        longitude = properties.get("lon")
+        if (latitude is None or longitude is None) and feature.get("geometry"):
+            coordinates = feature["geometry"].get("coordinates", [])
+            if len(coordinates) >= 2:
+                longitude, latitude = coordinates[:2]
+
+        location = None
+        if isinstance(latitude, (int, float)) and isinstance(longitude, (int, float)):
+            location = Coordinates(latitude=latitude, longitude=longitude)
+
+        place_id = properties.get("place_id") or properties.get("id") or ""
+        if not isinstance(place_id, str) or not place_id:
+            raise GeoapifyError("Geoapify returned a place without an identifier.", 502)
+        map_uri = (
+            f"https://www.openstreetmap.org/?mlat={location.latitude}"
+            f"&mlon={location.longitude}#map=16/{location.latitude}/{location.longitude}"
+            if location
+            else None
+        )
+        website = _normalize_http_url(
+            properties.get("website")
+            or contact.get("website")
+            or raw.get("website")
+        )
+        phone = (
+            properties.get("phone")
+            or contact.get("phone")
+            or raw.get("phone")
+        )
+        if not isinstance(phone, str):
+            phone = None
+        categories = properties.get("categories", [])
+        opening_hours = (
+            properties.get("opening_hours")
+            or raw.get("opening_hours")
+            or None
+        )
+        if not isinstance(opening_hours, str):
+            opening_hours = None
+        place_values: dict[str, Any] = {
+            "place_id": place_id,
+            "name": properties.get("name") or properties.get("address_line1") or "Unnamed place",
+            "address": properties.get("formatted")
+            or properties.get("address_line2")
+            or None,
+            "website_uri": website,
+            "national_phone_number": phone,
+            "location": location,
+            "types": categories if isinstance(categories, list) else [],
+            "distance_meters": properties.get("distance"),
+            "map_uri": map_uri,
+            "opening_hours": opening_hours,
+            "rating": None,
+            "user_rating_count": None,
+            "price_level": None,
+            "google_maps_uri": None,
+            "editorial_summary": None,
+            "reviews": [],
+        }
+        if center and location and place_values["distance_meters"] is None:
+            place_values["distance_meters"] = round(
+                _distance_meters(center, location)
+            )
+        if details:
+            place_values["menu_note"] = (
+                "Geoapify does not provide structured hotel menus. Check the "
+                "official website or contact the hotel for current dining details."
+            )
+            return PlaceDetails(**place_values)
+        return Place(**place_values)
+
+    def _require_api_key(self) -> None:
+        if not self.settings.geoapify_api_key.strip():
+            raise GeoapifyError(
+                "Geoapify is not configured. Set GEOAPIFY_API_KEY in backend/.env.",
+                503,
+            )
+
+    async def _get(self, url: str, **kwargs: Any) -> httpx.Response:
+        try:
+            return await self.client.get(url, **kwargs)
+        except httpx.TimeoutException as error:
+            raise GeoapifyError(
+                "Geoapify did not respond before the request timed out.", 504
+            ) from error
+        except httpx.RequestError as error:
+            raise GeoapifyError(
+                "Could not reach Geoapify. Check the network and API setup.", 503
+            ) from error
+
+    def _parse_response(self, response: httpx.Response, operation: str) -> dict[str, Any]:
+        if not response.is_success:
+            try:
+                payload = response.json()
+                message = payload.get("message") or payload.get("error", "")
+            except ValueError:
+                message = ""
+            message = str(message).replace(self.settings.geoapify_api_key, "[redacted]")
+            status_code = 404 if response.status_code == 404 else (
+                429 if response.status_code == 429 else 502
+            )
+            details = f": {message[:400]}" if message else ""
+            raise GeoapifyError(
+                f"{operation} failed (Geoapify status {response.status_code}){details}.",
+                status_code,
+            )
+        try:
+            payload = response.json()
+        except ValueError as error:
+            raise GeoapifyError(f"{operation} returned invalid JSON.", 502) from error
+        if not isinstance(payload, dict):
+            raise GeoapifyError(f"{operation} returned an invalid response.", 502)
+        return payload
+
+
+def _normalize_http_url(value: Any) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    candidate = value.strip()
+    if "://" not in candidate:
+        candidate = f"https://{candidate}"
+    if candidate.startswith(("https://", "http://")):
+        return candidate
+    return None
+
+
+def _distance_meters(first: Coordinates, second: Coordinates) -> float:
+    earth_radius_meters = 6_371_000
+    latitude1 = math.radians(first.latitude)
+    latitude2 = math.radians(second.latitude)
+    delta_latitude = latitude2 - latitude1
+    delta_longitude = math.radians(second.longitude - first.longitude)
+    haversine = (
+        math.sin(delta_latitude / 2) ** 2
+        + math.cos(latitude1)
+        * math.cos(latitude2)
+        * math.sin(delta_longitude / 2) ** 2
+    )
+    return earth_radius_meters * 2 * math.atan2(
+        math.sqrt(haversine), math.sqrt(1 - haversine)
+    )

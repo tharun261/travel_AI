@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import { ScrollProgress } from "@/components/scroll-motion";
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 const poppins = Poppins({

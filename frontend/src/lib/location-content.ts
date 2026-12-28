@@ -5,7 +5,7 @@ export type NearbyPlace = {
   category: string;
   distance: string;
   note: string;
-  googleMapsUri?: string;
+  mapUri?: string;
   rating?: number | null;
   userRatingCount?: number | null;
 };

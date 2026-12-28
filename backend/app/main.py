@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
-from app.google_places import GooglePlacesError, GooglePlacesService
+from app.geoapify import GeoapifyError, GeoapifyPlacesService
 from app.ollama import OllamaError, OllamaService
 from app.schemas import ChatRequest, ChatResponse, PlaceDetails, PlaceSearchResponse
 
@@ -30,7 +30,7 @@ def create_app(
 
     application = FastAPI(
         title="TravelMate API",
-        description="Google Places and Ollama services for TravelMate AI.",
+        description="Geoapify, Google Places enrichment, and Ollama services for TravelMate AI.",
         version="1.0.0",
         lifespan=lifespan,
     )
@@ -50,7 +50,10 @@ def create_app(
         return {
             "status": "ok",
             "integrations": {
-                "google_places_configured": bool(
+                "geoapify_configured": bool(
+                    configured.geoapify_api_key.strip()
+                ),
+                "google_places_enrichment_configured": bool(
                     configured.google_maps_api_key.strip()
                 ),
                 "ollama_model": configured.ollama_model,
@@ -66,14 +69,14 @@ def create_app(
         destination: str = Query(min_length=2, max_length=160),
         radius_km: float = Query(default=10, ge=1, le=50),
         india_query: str = Query(
-            default="hidden places and scenic attractions",
+            default="Taj Mahal",
             min_length=2,
             max_length=120,
         ),
         include_india_discovery: bool = True,
     ) -> PlaceSearchResponse:
         try:
-            response = await GooglePlacesService(
+            response = await GeoapifyPlacesService(
                 request.app.state.http_client,
                 request.app.state.settings,
             ).search(
@@ -82,7 +85,7 @@ def create_app(
                 india_query=india_query,
                 include_india_discovery=include_india_discovery,
             )
-        except GooglePlacesError as error:
+        except GeoapifyError as error:
             raise HTTPException(
                 status_code=error.status_code, detail=str(error)
             ) from error
@@ -96,13 +99,13 @@ def create_app(
         request: Request,
     ) -> PlaceDetails:
         if not place_id.strip() or len(place_id) > 256:
-            raise HTTPException(status_code=422, detail="Invalid Google Place ID.")
+            raise HTTPException(status_code=422, detail="Invalid Geoapify place ID.")
         try:
-            return await GooglePlacesService(
+            return await GeoapifyPlacesService(
                 request.app.state.http_client,
                 request.app.state.settings,
             ).get_details(place_id)
-        except GooglePlacesError as error:
+        except GeoapifyError as error:
             raise HTTPException(
                 status_code=error.status_code, detail=str(error)
             ) from error

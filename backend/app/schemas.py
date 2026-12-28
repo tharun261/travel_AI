@@ -1,5 +1,3 @@
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 
@@ -24,6 +22,7 @@ class Place(BaseModel):
     rating: float | None = None
     user_rating_count: int | None = None
     price_level: str | None = None
+    map_uri: HttpUrl | None = None
     google_maps_uri: HttpUrl | None = None
     website_uri: HttpUrl | None = None
     national_phone_number: str | None = None
@@ -31,6 +30,7 @@ class Place(BaseModel):
     types: list[str] = Field(default_factory=list)
     distance_meters: int | None = None
     editorial_summary: str | None = None
+    opening_hours: str | None = None
     reviews: list[PlaceReview] = Field(default_factory=list)
 
 
@@ -78,6 +78,7 @@ class ChatResponse(BaseModel):
 class PlaceDetails(Place):
     menu_url: HttpUrl | None = None
     menu_note: str = (
-        "Google Places does not provide a reliable structured hotel menu. "
+        "Geoapify does not provide a reliable structured hotel menu. "
         "Use the official website to confirm menus."
     )
+    google_enrichment_error: str | None = None

@@ -5,6 +5,7 @@ export type PlaceSummary = {
   rating: number | null;
   user_rating_count: number | null;
   price_level: string | null;
+  map_uri: string | null;
   google_maps_uri: string | null;
   website_uri: string | null;
   national_phone_number: string | null;
@@ -12,6 +13,7 @@ export type PlaceSummary = {
   types: string[];
   distance_meters: number | null;
   editorial_summary: string | null;
+  opening_hours: string | null;
 };
 
 export type PlaceDetails = PlaceSummary & {
@@ -23,6 +25,7 @@ export type PlaceDetails = PlaceSummary & {
   }>;
   menu_url: string | null;
   menu_note: string;
+  google_enrichment_error: string | null;
 };
 
 export type PlaceSearchResponse = {

@@ -129,6 +129,34 @@ class GooglePlacesService:
         payload = self._parse_response(response, "Google Place details")
         return self._place_from_record(payload, details=True)
 
+    async def get_details_by_text(
+        self,
+        name: str,
+        address: str | None,
+    ) -> PlaceDetails | None:
+        self._require_api_key()
+        query = f"{name}, {address}" if address else name
+        response = await self._post(
+            f"{PLACES_API_ROOT}/places:searchText",
+            headers=self._headers("places.id,places.displayName"),
+            json={"textQuery": query, "maxResultCount": 1},
+        )
+        payload = self._parse_response(response, "Google hotel matching search")
+        places = payload.get("places", [])
+        if not places:
+            return None
+
+        match = places[0]
+        google_name = match.get("displayName", {}).get("text", "")
+        if not _names_match(name, google_name):
+            return None
+        place_id = match.get("id")
+        if not isinstance(place_id, str) or not place_id:
+            raise GooglePlacesError(
+                "Google Places returned a match without a place ID.", 502
+            )
+        return await self.get_details(place_id)
+
     async def _find_destination_center(self, destination: str) -> DestinationCenter:
         self._require_api_key()
         response = await self._post(
@@ -352,3 +380,18 @@ def _distance_meters(first: Coordinates, second: Coordinates) -> float:
     return earth_radius_meters * 2 * math.atan2(
         math.sqrt(haversine), math.sqrt(1 - haversine)
     )
+
+
+def _names_match(first: str, second: str) -> bool:
+    generic_words = {"hotel", "resort", "the", "inn", "stay", "lodge"}
+
+    def core_words(value: str) -> set[str]:
+        normalized = "".join(
+            character.lower() if character.isalnum() else " "
+            for character in value
+        )
+        return set(normalized.split()) - generic_words
+
+    first_words = core_words(first)
+    second_words = core_words(second)
+    return bool(first_words and second_words and first_words & second_words)

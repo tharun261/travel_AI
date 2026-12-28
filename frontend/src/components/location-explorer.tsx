@@ -58,14 +58,14 @@ function NearbyCard({
             {place.userRatingCount != null && ` · ${place.userRatingCount} ratings`}
           </p>
         )}
-        {place.googleMapsUri && (
+        {place.mapUri && (
           <a
-            href={place.googleMapsUri}
+            href={place.mapUri}
             target="_blank"
             rel="noreferrer"
             className="mt-2 block text-[10px] font-semibold text-[#655bdb] hover:underline"
           >
-            Open in Google Maps
+            Open map
           </a>
         )}
       </div>
@@ -84,8 +84,8 @@ function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
         : distance < 1000
           ? `${distance} m away`
           : `${(distance / 1000).toFixed(1)} km away`,
-    note: place.editorial_summary || place.address || "Google Places listing.",
-    googleMapsUri: place.google_maps_uri ?? undefined,
+    note: place.editorial_summary || place.address || "Geoapify place listing.",
+    mapUri: place.map_uri ?? place.google_maps_uri ?? undefined,
     rating: place.rating,
     userRatingCount: place.user_rating_count,
   };
@@ -98,11 +98,11 @@ function toHotelPreview(place: PlaceSummary) {
     rating: place.rating?.toFixed(1) ?? "—",
     reviewCount:
       place.user_rating_count == null
-        ? "No ratings yet"
+        ? "Google review enrichment on details page"
         : `${place.user_rating_count.toLocaleString()} Google ratings`,
     price: place.price_level?.replace("PRICE_LEVEL_", "").replaceAll("_", " ") ?? "Price unavailable",
     address: place.address ?? "Address unavailable",
-    description: place.editorial_summary ?? "Google Places listing.",
+    description: place.editorial_summary ?? "Geoapify place listing.",
     amenities: [],
     menu: [],
   };
@@ -119,10 +119,8 @@ export function LocationExplorer({
   const [placesError, setPlacesError] = useState<string | null>(null);
   const [placesLoading, setPlacesLoading] = useState(true);
   const [radiusKm, setRadiusKm] = useState(10);
-  const [indiaQuery, setIndiaQuery] = useState("hidden places and scenic attractions");
-  const [submittedIndiaQuery, setSubmittedIndiaQuery] = useState(
-    "hidden places and scenic attractions",
-  );
+  const [indiaQuery, setIndiaQuery] = useState("Taj Mahal");
+  const [submittedIndiaQuery, setSubmittedIndiaQuery] = useState("Taj Mahal");
   const [showLesserKnown, setShowLesserKnown] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
   const [chatError, setChatError] = useState<string | null>(null);
@@ -160,7 +158,7 @@ export function LocationExplorer({
           setPlacesError(
             error instanceof Error
               ? error.message
-              : "Could not load Google Places results.",
+              : "Could not load Geoapify place results.",
           );
           setPlaceResults(null);
         }
@@ -243,11 +241,11 @@ export function LocationExplorer({
 
   const transportPlaces =
     placeResults?.nearby.transport.map((place) =>
-      toNearbyPlace(place, "Google Places transport"),
+      toNearbyPlace(place, "Geoapify transport"),
     ) ?? location.transport;
   const restStopPlaces =
     placeResults?.nearby.rest_stops.map((place) =>
-      toNearbyPlace(place, "Google Places result"),
+      toNearbyPlace(place, "Geoapify result"),
     ) ?? location.restStops;
   const hotels =
     placeResults?.nearby.hotels.map(toHotelPreview) ?? location.hotels;
@@ -336,11 +334,11 @@ export function LocationExplorer({
                   </option>
                 ))}
               </select>
-              of {destination.name}. Google Places results update when the radius changes.
+              of {destination.name}. Geoapify results update when the radius changes.
             </p>
             {placesLoading && (
               <p className="mt-3 animate-pulse text-[10px] font-semibold text-[#6b60df]">
-                Searching Google Places…
+                Searching Geoapify…
               </p>
             )}
             {placesError && (
@@ -387,7 +385,7 @@ export function LocationExplorer({
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-2 text-[10px] font-semibold text-[#85889b]">
               <Coffee size={13} className="text-[#7167e8]" />
               {placeResults
-                ? "Google Places results"
+                ? "Geoapify results"
                 : location.restStops.length > 0
                   ? "Preview suggestions"
                   : "Live results require backend"}
@@ -418,8 +416,8 @@ export function LocationExplorer({
                 Discover places across India
               </h2>
               <p className="mt-1.5 max-w-[580px] text-[11px] leading-5 text-[#85889b]">
-                Search Google Places across India. Results are relevance-ranked,
-                not a complete list of every place.
+                Search place names across India with Geoapify. Coverage depends on
+                map data and results are not exhaustive.
               </p>
             </div>
             <form onSubmit={handleIndiaSearch} className="flex w-full gap-2 lg:max-w-[470px]">
@@ -427,7 +425,7 @@ export function LocationExplorer({
                 value={indiaQuery}
                 onChange={(event) => setIndiaQuery(event.target.value)}
                 aria-label="Search places across India"
-                placeholder="Try: quiet lakes, hill forts, waterfalls"
+                placeholder="Try a place name: Amber Fort, Hampi, Konark Temple"
                 className="h-11 min-w-0 flex-1 rounded-xl border border-[#e8e8f0] bg-white px-3.5 text-[11px] outline-none transition focus:border-[#c9c4ff] focus:ring-2 focus:ring-[#7166ed]/10"
               />
               <button
@@ -459,16 +457,18 @@ export function LocationExplorer({
                     type="button"
                     onClick={() => setShowLesserKnown(true)}
                     aria-pressed={showLesserKnown}
-                    className={`rounded-lg px-3 py-2 text-[10px] font-semibold transition ${
+                    disabled={placeResults.lesser_known_places.length === 0}
+                    title={placeResults.lesser_known_rule}
+                    className={`rounded-lg px-3 py-2 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
                       showLesserKnown
                         ? "bg-white text-[#5e54d5] shadow-sm"
                         : "text-[#777a90]"
                     }`}
                   >
-                    Lesser-known ({placeResults.lesser_known_places.length})
+                    Lesser-known unavailable
                   </button>
                 </div>
-                {showLesserKnown && (
+                {placeResults.lesser_known_places.length === 0 && (
                   <p className="max-w-[480px] text-[9px] leading-4 text-[#85889b]">
                     {placeResults.lesser_known_rule}
                   </p>
@@ -492,16 +492,16 @@ export function LocationExplorer({
                       )}
                     </div>
                     <p className="mt-2 text-[10px] leading-5 text-[#85889b]">
-                      {place.address || place.editorial_summary || "Google Places result"}
+                      {place.address || place.editorial_summary || "Geoapify place result"}
                     </p>
-                    {place.google_maps_uri && (
+                    {(place.map_uri || place.google_maps_uri) && (
                       <a
-                        href={place.google_maps_uri}
+                        href={place.map_uri ?? place.google_maps_uri ?? undefined}
                         target="_blank"
                         rel="noreferrer"
                         className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#655bdb] hover:underline"
                       >
-                        Open in Google Maps <ArrowUpRight size={12} />
+                        Open map <ArrowUpRight size={12} />
                       </a>
                     )}
                   </article>
@@ -509,7 +509,7 @@ export function LocationExplorer({
               </div>
               {indiaPlaces.length === 0 && (
                 <p className="mt-4 rounded-xl bg-[#f7f7fb] p-4 text-[11px] text-[#777a90]">
-                  No results matched this view. Try another search term or switch filters.
+                  No results found for this place name. Try a different name.
                 </p>
               )}
             </>
@@ -531,10 +531,10 @@ export function LocationExplorer({
             </div>
             <p className="max-w-[360px] text-[10px] leading-5 text-[#8a8d9f]">
               {placeResults
-                ? "Live names and ratings from Google Places. Menu details are not provided by Places."
+                ? "Live Geoapify listings; Google ratings and reviews appear on hotel details when configured."
                 : location.hotels.length > 0
                   ? "Hotel ratings, prices, and menus shown here are sample content, not live listings."
-                  : "Live hotel listings appear when the backend and Google Places are configured."}
+                  : "Live hotel listings appear when the backend and Geoapify are configured."}
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -548,11 +548,11 @@ export function LocationExplorer({
                   style={{ backgroundImage: `url("${destination.image}")` }}
                 >
                   <span className="absolute left-4 top-4 rounded-full border border-white/30 bg-white/85 px-3 py-1.5 text-[9px] font-bold tracking-[0.1em] text-[#6860d8] backdrop-blur">
-                    {placeResults ? "GOOGLE PLACES" : "SAMPLE LISTING"}
+                    {placeResults ? "GEOAPIFY LISTING" : "SAMPLE LISTING"}
                   </span>
                   <span className="absolute bottom-4 right-4 inline-flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur">
                     <Star size={12} fill="currentColor" className="text-[#ffd46a]" />
-                    {hotel.rating === "—" ? "Not rated" : hotel.rating}
+                    {hotel.rating === "—" ? "Rating unavailable" : hotel.rating}
                   </span>
                 </div>
                 <div className="p-5">

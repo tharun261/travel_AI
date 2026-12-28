@@ -5,7 +5,6 @@ from contextlib import contextmanager
 from typing import Any
 
 import httpx
-import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -27,126 +26,139 @@ def api_client(
             asyncio.run(client.aclose())
 
 
-def google_place(
+def geoapify_feature(
     place_id: str,
     name: str,
     *,
-    rating: float = 4.5,
-    review_count: int = 120,
+    categories: list[str] | None = None,
     latitude: float = 24.581,
     longitude: float = 73.711,
 ) -> dict[str, Any]:
     return {
-        "id": place_id,
-        "displayName": {"text": name},
-        "formattedAddress": f"{name}, Rajasthan, India",
-        "rating": rating,
-        "userRatingCount": review_count,
-        "googleMapsUri": f"https://maps.google.com/?q={place_id}",
-        "websiteUri": "https://example.com",
-        "location": {"latitude": latitude, "longitude": longitude},
-        "types": ["tourist_attraction"],
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
+        "properties": {
+            "place_id": place_id,
+            "name": name,
+            "formatted": f"{name}, Rajasthan, India",
+            "categories": categories or ["tourism.attraction"],
+            "lat": latitude,
+            "lon": longitude,
+            "distance": 345,
+            "website": "https://example.com",
+            "phone": "+91 1234567890",
+        },
     }
 
 
-def test_health_does_not_expose_google_key() -> None:
-    settings = Settings(
-        google_maps_api_key="private-test-key",
-        ollama_model="qwen2.5:3b",
-    )
+def geo_settings(**overrides: str) -> Settings:
+    return Settings(geoapify_api_key="geo-test-key", **overrides)
+
+
+def test_health_reports_provider_configuration_without_exposing_keys() -> None:
+    settings = geo_settings(google_maps_api_key="google-test-key")
     with api_client(settings) as client:
         response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "integrations": {
-            "google_places_configured": True,
-            "ollama_model": "qwen2.5:3b",
-            "ollama_base_url": "http://127.0.0.1:11434",
-        },
-    }
-    assert "private-test-key" not in response.text
+    assert response.json()["integrations"]["geoapify_configured"] is True
+    assert response.json()["integrations"]["google_places_enrichment_configured"] is True
+    assert "geo-test-key" not in response.text
+    assert "google-test-key" not in response.text
 
 
-def test_places_search_explains_missing_google_key() -> None:
-    with api_client(Settings(google_maps_api_key="")) as client:
+def test_places_search_explains_missing_geoapify_key() -> None:
+    with api_client(Settings(geoapify_api_key="")) as client:
         response = client.get(
             "/api/places/search",
             params={"destination": "Udaipur, India"},
         )
 
     assert response.status_code == 503
-    assert "GOOGLE_MAPS_API_KEY" in response.json()["detail"]
+    assert "GEOAPIFY_API_KEY" in response.json()["detail"]
 
 
-def test_places_search_returns_nearby_and_lesser_known_results() -> None:
-    async def google_handler(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        if request.url.path.endswith("places:searchText"):
-            if body["textQuery"] == "Udaipur, India":
-                return httpx.Response(
-                    200,
-                    json={
-                        "places": [
-                            {
-                                "id": "destination",
-                                "displayName": {"text": "Udaipur"},
-                                "formattedAddress": "Udaipur, Rajasthan, India",
-                                "location": {
-                                    "latitude": 24.5854,
-                                    "longitude": 73.7125,
-                                },
-                            }
-                        ]
-                    },
-                )
+def test_places_search_maps_geoapify_results_to_api_contract() -> None:
+    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["apiKey"] == "geo-test-key"
+        if request.url.path == "/v1/geocode/search":
             return httpx.Response(
                 200,
                 json={
-                    "places": [
-                        google_place("quiet-place", "Quiet place", review_count=120),
-                        google_place(
-                            "popular-place",
-                            "Popular place",
-                            review_count=5000,
-                        ),
+                    "results": [
+                        {
+                            "name": "Udaipur",
+                            "formatted": "Udaipur, Rajasthan, India",
+                            "lat": 24.5854,
+                            "lon": 73.7125,
+                        }
                     ]
                 },
             )
 
-        body_types = body["includedTypes"]
-        return httpx.Response(
-            200,
-            json={"places": [google_place(f"near-{body_types[0]}", body_types[0])]},
-        )
+        assert request.url.path == "/v2/places"
+        categories = request.url.params["categories"]
+        if request.url.params.get("name"):
+            assert request.url.params["name"] == "Taj Mahal"
+            return httpx.Response(
+                200,
+                json={
+                    "features": [
+                        geoapify_feature(
+                            "geo-discovery",
+                            "Taj Mahal",
+                            categories=["tourism.attraction"],
+                        )
+                    ]
+                },
+            )
+        if "accommodation.hotel" in categories:
+            feature = geoapify_feature(
+                "geo-hotel", "Example Hotel", categories=["accommodation.hotel"]
+            )
+        elif "public_transport" in categories:
+            feature = geoapify_feature(
+                "geo-bus-stop",
+                "Udaipur Bus Station",
+                categories=["public_transport.station"],
+            )
+        else:
+            feature = geoapify_feature(
+                "geo-cafe", "Lake Cafe", categories=["catering.cafe"]
+            )
+        assert request.url.params["filter"].startswith("circle:73.7125,24.5854,")
+        return httpx.Response(200, json={"features": [feature]})
 
-    settings = Settings(google_maps_api_key="test-key")
-    with api_client(settings, google_handler) as client:
+    with api_client(geo_settings(), geoapify_handler) as client:
         response = client.get(
             "/api/places/search",
             params={
                 "destination": "Udaipur, India",
                 "radius_km": 25,
-                "india_query": "hidden places",
-                "include_india_discovery": "true",
+                "india_query": "Taj Mahal",
             },
         )
 
     assert response.status_code == 200
     payload = response.json()
+    assert payload["destination"]["location"] == {
+        "latitude": 24.5854,
+        "longitude": 73.7125,
+    }
     assert payload["radius_km"] == 25
-    assert payload["nearby"]["transport"][0]["name"] == "bus_station"
-    assert payload["nearby"]["hotels"][0]["name"] == "lodging"
-    assert payload["india_discovery"][1]["name"] == "Popular place"
-    assert [item["name"] for item in payload["lesser_known_places"]] == [
-        "Quiet place"
-    ]
-    assert "not an official" in payload["lesser_known_rule"]
+    assert payload["nearby"]["transport"][0]["name"] == "Udaipur Bus Station"
+    assert payload["nearby"]["transport"][0]["rating"] is None
+    assert payload["nearby"]["hotels"][0]["place_id"] == "geo-hotel"
+    assert payload["nearby"]["rest_stops"][0]["map_uri"].startswith(
+        "https://www.openstreetmap.org/"
+    )
+    assert payload["india_discovery"][0]["name"] == "Taj Mahal"
+    assert payload["lesser_known_places"] == []
+    assert "does not provide review counts" in payload["lesser_known_rule"]
 
 
-def test_places_search_rejects_radius_over_google_limit() -> None:
-    with api_client(Settings(google_maps_api_key="test-key")) as client:
+def test_places_search_rejects_radius_over_limit() -> None:
+    with api_client(geo_settings()) as client:
         response = client.get(
             "/api/places/search",
             params={"destination": "Udaipur", "radius_km": 51},
@@ -155,13 +167,47 @@ def test_places_search_rejects_radius_over_google_limit() -> None:
     assert response.status_code == 422
 
 
-def test_place_details_return_reviews_and_official_site() -> None:
-    async def google_handler(request: httpx.Request) -> httpx.Response:
+def test_geoapify_details_are_enriched_with_google_ratings_and_reviews() -> None:
+    async def hybrid_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.geoapify.com":
+            assert request.url.path == "/v2/place-details"
+            assert request.url.params["id"] == "geo-hotel"
+            return httpx.Response(
+                200,
+                json={
+                    "features": [
+                        geoapify_feature(
+                            "geo-hotel",
+                            "Example Heritage Hotel",
+                            categories=["accommodation.hotel"],
+                        )
+                    ]
+                },
+            )
+        if request.url.path.endswith("places:searchText"):
+            assert json.loads(request.content)["textQuery"].startswith(
+                "Example Heritage Hotel"
+            )
+            return httpx.Response(
+                200,
+                json={
+                    "places": [
+                        {
+                            "id": "ChIJhotel",
+                            "displayName": {"text": "Example Heritage Hotel"},
+                        }
+                    ]
+                },
+            )
         assert request.url.path.endswith("/places/ChIJhotel")
         return httpx.Response(
             200,
             json={
-                **google_place("ChIJhotel", "Example Hotel"),
+                "id": "ChIJhotel",
+                "displayName": {"text": "Example Heritage Hotel"},
+                "rating": 4.7,
+                "userRatingCount": 150,
+                "googleMapsUri": "https://maps.google.com/?q=ChIJhotel",
                 "reviews": [
                     {
                         "rating": 5,
@@ -173,15 +219,59 @@ def test_place_details_return_reviews_and_official_site() -> None:
             },
         )
 
-    with api_client(Settings(google_maps_api_key="test-key"), google_handler) as client:
-        response = client.get("/api/places/ChIJhotel")
+    settings = geo_settings(google_maps_api_key="google-test-key")
+    with api_client(settings, hybrid_handler) as client:
+        response = client.get("/api/places/geo-hotel")
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["name"] == "Example Hotel"
-    assert payload["website_uri"] == "https://example.com/"
-    assert payload["menu_url"] is None
+    assert payload["place_id"] == "geo-hotel"
+    assert payload["rating"] == 4.7
+    assert payload["user_rating_count"] == 150
+    assert payload["google_maps_uri"] == "https://maps.google.com/?q=ChIJhotel"
     assert payload["reviews"][0]["text"] == "Helpful staff."
+    assert payload["menu_url"] is None
+    assert payload["google_enrichment_error"] is None
+
+
+def test_geoapify_details_work_without_optional_google_enrichment() -> None:
+    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "features": [
+                    geoapify_feature(
+                        "geo-hotel",
+                        "Example Hotel",
+                        categories=["accommodation.hotel"],
+                    )
+                ]
+            },
+        )
+
+    with api_client(geo_settings(), geoapify_handler) as client:
+        response = client.get("/api/places/geo-hotel")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["rating"] is None
+    assert payload["reviews"] == []
+    assert "GOOGLE_MAPS_API_KEY" in payload["google_enrichment_error"]
+
+
+def test_geoapify_errors_redact_api_key() -> None:
+    async def invalid_key_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"message": "Invalid key: geo-test-key"})
+
+    with api_client(geo_settings(), invalid_key_handler) as client:
+        response = client.get(
+            "/api/places/search",
+            params={"destination": "Udaipur"},
+        )
+
+    assert response.status_code == 502
+    assert "geo-test-key" not in response.text
+    assert "[redacted]" in response.text
 
 
 def test_chat_uses_configured_qwen_model() -> None:
@@ -196,8 +286,7 @@ def test_chat_uses_configured_qwen_model() -> None:
             json={"message": {"content": "Check the official site for current menus."}},
         )
 
-    settings = Settings(ollama_model="qwen2.5:3b")
-    with api_client(settings, ollama_handler) as client:
+    with api_client(Settings(ollama_model="qwen2.5:3b"), ollama_handler) as client:
         response = client.post(
             "/api/chat",
             json={
