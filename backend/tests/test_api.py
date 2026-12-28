@@ -410,12 +410,24 @@ def test_chat_uses_configured_qwen_model() -> None:
         body = json.loads(request.content)
         assert body["model"] == "qwen2.5:3b"
         assert body["stream"] is False
+        assert "properties" in body["format"]
         assert body["messages"][0]["role"] == "system"
+        assert '"index": 0' in body["messages"][1]["content"]
         assert '"distance_meters": 420' in body["messages"][1]["content"]
         assert '"opening_hours": "Listed hours"' in body["messages"][1]["content"]
         return httpx.Response(
             200,
-            json={"message": {"content": "Check the official site for current menus."}},
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "mode": "local_listings",
+                            "place_indices": [0],
+                            "general_advice": "",
+                        }
+                    )
+                }
+            },
         )
 
     with api_client(Settings(ollama_model="qwen2.5:3b"), ollama_handler) as client:
@@ -437,9 +449,84 @@ def test_chat_uses_configured_qwen_model() -> None:
 
     assert response.status_code == 200
     assert response.json() == {
-        "reply": "Check the official site for current menus.",
+        "reply": (
+            "These nearby listings best match the type of place you asked for. "
+            "The listing data doesn't confirm atmosphere, current opening status, "
+            "menus, or prices:\n"
+            "- Example Hotel — nearby place; about 420 m away; listed rating 4.5; "
+            "listed hours: Listed hours (confirm before visiting)."
+        ),
         "model": "qwen2.5:3b",
     }
+
+
+def test_chat_returns_general_guidance_as_unverified() -> None:
+    async def ollama_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert "format" in body
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "mode": "general_advice",
+                            "place_indices": [],
+                            "general_advice": (
+                                "Keep an indoor activity in reserve if the "
+                                "forecast changes."
+                            ),
+                        }
+                    )
+                }
+            },
+        )
+
+    with api_client(Settings(ollama_model="qwen2.5:3b"), ollama_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "What if it rains on day two?",
+                "destination": "Udaipur",
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()["reply"].startswith(
+        "General planning idea (not a live place check):"
+    )
+
+
+def test_chat_rejects_unknown_place_indices() -> None:
+    async def ollama_handler(_request: httpx.Request) -> httpx.Response:
+        del _request
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "mode": "local_listings",
+                            "place_indices": [1],
+                            "general_advice": "",
+                        }
+                    )
+                }
+            },
+        )
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "Suggest a hotel",
+                "destination": "Udaipur",
+                "context": [{"name": "Example Hotel"}],
+            },
+        )
+
+    assert response.status_code == 502
+    assert "unknown place recommendation" in response.json()["detail"]
 
 
 def test_chat_reports_ollama_unavailable() -> None:
@@ -508,6 +595,8 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
     assert result["itinerary"]["title"] == "A considered Udaipur escape"
     assert [day["day"] for day in result["itinerary"]["days"]] == [1, 2, 3]
     assert len(result["itinerary"]["days"][0]["activities"]) == 2
+    assert "₹35,000" in result["itinerary"]["budget_guidance"]
+    assert "Intercity travel is not scheduled" in result["itinerary"]["verification_note"]
 
 
 def test_trip_plan_rejects_incomplete_itinerary() -> None:

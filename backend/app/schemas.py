@@ -81,6 +81,14 @@ class ChatResponse(BaseModel):
     model: str
 
 
+class ChatDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["local_listings", "general_advice"]
+    place_indices: list[int] = Field(max_length=3)
+    general_advice: str = Field(max_length=500)
+
+
 class TripPlanRequest(BaseModel):
     origin: str = Field(min_length=2, max_length=160)
     destination: str = Field(min_length=2, max_length=160)
