@@ -76,6 +76,7 @@ function NearbyCard({
 function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
   const distance = place.distance_meters;
   return {
+    id: place.place_id,
     name: place.name,
     category,
     distance:
@@ -171,6 +172,16 @@ export function LocationExplorer({
     return () => controller.abort();
   }, [mapQuery, radiusKm, submittedIndiaQuery]);
 
+  useEffect(() => {
+    if (window.location.hash !== "#ai-assistant") return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("ai-assistant")?.scrollIntoView({
+        behavior: "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [placesLoading]);
+
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = chatMessage.trim();
@@ -181,31 +192,47 @@ export function LocationExplorer({
     setChatError(null);
     setSendingMessage(true);
 
-    const context = placeResults
-      ? [
-          ...placeResults.nearby.transport.map((place) => ({
-            ...place,
-            category: "transport",
-          })),
-          ...placeResults.nearby.rest_stops.map((place) => ({
-            ...place,
-            category: "rest stop",
-          })),
-          ...placeResults.nearby.hotels.map((place) => ({
-            ...place,
-            category: "hotel",
-          })),
-        ]
-          .slice(0, 20)
-          .map((place) => ({
-            name: place.name,
-            category: place.category,
-            address: place.address ?? undefined,
-            rating: place.rating ?? undefined,
-            user_rating_count: place.user_rating_count ?? undefined,
-            website_uri: place.website_uri ?? undefined,
-          }))
+    const nearby = placeResults?.nearby;
+    const prefersHotels = /\b(hotel|stay|room|accommodation|lodging)\b/i.test(
+      question,
+    );
+    const prefersTransport = /\b(bus|train|station|transport|airport|taxi)\b/i.test(
+      question,
+    );
+    const groups = nearby
+      ? prefersHotels
+        ? [
+            ["hotel", nearby.hotels],
+            ["rest stop", nearby.rest_stops],
+            ["transport", nearby.transport],
+          ] as const
+        : prefersTransport
+          ? [
+              ["transport", nearby.transport],
+              ["rest stop", nearby.rest_stops],
+              ["hotel", nearby.hotels],
+            ] as const
+          : [
+              ["rest stop", nearby.rest_stops],
+              ["hotel", nearby.hotels],
+              ["transport", nearby.transport],
+            ] as const
       : [];
+    const context = groups
+      .flatMap(([category, places], index) =>
+        places.slice(0, index === 0 ? 10 : 5).map((place) => ({
+          name: place.name,
+          category,
+          address: place.address ?? undefined,
+          rating: place.rating ?? undefined,
+          user_rating_count: place.user_rating_count ?? undefined,
+          website_uri: place.website_uri ?? undefined,
+          types: place.types.slice(0, 12),
+          distance_meters: place.distance_meters ?? undefined,
+          opening_hours: place.opening_hours ?? undefined,
+        })),
+      )
+      .slice(0, 20);
 
     try {
       const result = await requestBackend<{ reply: string; model: string }>(
@@ -260,16 +287,16 @@ export function LocationExplorer({
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 shadow-[0_8px_30px_rgba(36,39,79,0.04)] backdrop-blur-xl">
         <div className="mx-auto flex h-[70px] max-w-[1200px] items-center justify-between px-5 sm:px-8">
           <Link href="/#home" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-[#786cf1] to-[#5146d7] text-white shadow-md">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-[#54765f] to-[#355e4d] text-white shadow-md">
               <MapPin size={18} />
             </span>
-            <span className="text-[14px] font-extrabold tracking-[-0.05em] text-[#282942]">
-              TRAVELMATE<span className="text-[#6860e9]"> AI</span>
+            <span className="text-[14px] font-extrabold tracking-[-0.05em] text-[#28352d]">
+              TRAVELMATE<span className="text-[#54765f]"> AI</span>
             </span>
           </Link>
           <Link
             href="/#explore"
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold text-[#686a7f] transition hover:bg-[#f2f0ff] hover:text-[#5b50d7]"
+            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold text-[#68736a] transition hover:bg-[#edf2e9] hover:text-[#42614a]"
           >
             <ArrowLeft size={14} /> All destinations
           </Link>
@@ -280,7 +307,7 @@ export function LocationExplorer({
         <section
           className="relative flex min-h-[300px] items-end overflow-hidden rounded-[28px] bg-cover bg-center p-6 text-white shadow-[0_22px_55px_rgba(48,43,117,0.16)] sm:min-h-[360px] sm:p-10"
           style={{
-            backgroundImage: `linear-gradient(90deg, rgb(22 21 65 / 92%), rgb(35 32 86 / 54%) 58%, rgb(37 37 84 / 15%)), url("${destination.image}")`,
+            backgroundImage: `linear-gradient(90deg, rgb(27 43 34 / 92%), rgb(35 55 42 / 54%) 58%, rgb(37 57 43 / 15%)), url("${destination.image}")`,
           }}
         >
           <div className="absolute -right-16 -top-28 size-72 rounded-full border border-white/15" />
@@ -355,7 +382,7 @@ export function LocationExplorer({
             <div className="mt-4 grid gap-3">
               {transportPlaces.map((place, index) => (
                 <NearbyCard
-                  key={place.name}
+                  key={`${place.id ?? place.name}-${index}`}
                   place={place}
                   icon={index === 0 ? Bus : TrainFront}
                 />
@@ -392,8 +419,12 @@ export function LocationExplorer({
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {restStopPlaces.map((place) => (
-              <NearbyCard key={place.name} place={place} icon={Coffee} />
+            {restStopPlaces.map((place, index) => (
+              <NearbyCard
+                key={`${place.id ?? place.name}-${index}`}
+                place={place}
+                icon={Coffee}
+              />
             ))}
             {restStopPlaces.length === 0 && (
               <p className="rounded-xl bg-white/80 p-4 text-[10px] leading-5 text-[#777a90]">
@@ -426,12 +457,12 @@ export function LocationExplorer({
                 onChange={(event) => setIndiaQuery(event.target.value)}
                 aria-label="Search places across India"
                 placeholder="Try a place name: Amber Fort, Hampi, Konark Temple"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-[#e8e8f0] bg-white px-3.5 text-[11px] outline-none transition focus:border-[#c9c4ff] focus:ring-2 focus:ring-[#7166ed]/10"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-[#e8e5dc] bg-white px-3.5 text-[11px] outline-none transition focus:border-[#c4d2be] focus:ring-2 focus:ring-[#56745d]/10"
               />
               <button
                 type="submit"
                 disabled={placesLoading || !indiaQuery.trim()}
-                className="h-11 rounded-xl bg-[#665ce0] px-4 text-[11px] font-bold text-white transition hover:bg-[#554bcf] disabled:cursor-wait disabled:opacity-60"
+                className="h-11 rounded-xl bg-[#355e4d] px-4 text-[11px] font-bold text-white transition hover:bg-[#294b3d] disabled:cursor-wait disabled:opacity-60"
               >
                 Search
               </button>
@@ -475,9 +506,9 @@ export function LocationExplorer({
                 )}
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {indiaPlaces.map((place) => (
+                {indiaPlaces.map((place, index) => (
                   <article
-                    key={place.place_id}
+                    key={`${place.place_id}-${index}`}
                     className="rounded-2xl border border-[#ededf4] bg-white p-4 transition hover:-translate-y-0.5 hover:border-[#dbd7ff] hover:shadow-[0_10px_24px_rgba(66,61,145,0.07)]"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -585,7 +616,7 @@ export function LocationExplorer({
                   </div>
                   <Link
                     href={`/locations/${destinationSlug(destination.name)}/hotels/${encodeURIComponent(hotel.slug)}?q=${encodeURIComponent(mapQuery)}`}
-                    className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#7166ed] to-[#564bd6] text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(96,83,225,0.18)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(96,83,225,0.28)]"
+                    className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#355e4d] text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(53,94,77,0.18)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] hover:shadow-[0_12px_24px_rgba(53,94,77,0.24)]"
                   >
                     View hotel details <ArrowUpRight size={14} />
                   </Link>
@@ -602,7 +633,8 @@ export function LocationExplorer({
         </section>
 
         <section
-          className="mt-12 grid gap-5 overflow-hidden rounded-[24px] bg-linear-to-br from-[#302e70] via-[#4540a2] to-[#665ce0] p-5 text-white shadow-[0_18px_45px_rgba(50,46,120,0.17)] sm:p-7 lg:grid-cols-[0.8fr_1.2fr] lg:p-8"
+          id="ai-assistant"
+          className="mt-12 grid gap-5 overflow-hidden rounded-[24px] bg-[#2f493c] p-5 text-white shadow-[0_18px_45px_rgba(38,60,46,0.17)] sm:p-7 lg:grid-cols-[0.8fr_1.2fr] lg:p-8"
           aria-labelledby="chat-heading"
         >
           <div className="flex flex-col justify-between gap-5">
@@ -636,7 +668,7 @@ export function LocationExplorer({
           <div className="flex min-h-[320px] flex-col overflow-hidden rounded-[18px] border border-white/15 bg-white text-[#303149]">
             <div className="flex items-center justify-between border-b border-[#f0f0f5] px-4 py-3">
               <div className="flex items-center gap-2">
-                <span className="flex size-8 items-center justify-center rounded-xl bg-[#f0eeff] text-[#6a60df]">
+                <span className="flex size-8 items-center justify-center rounded-xl bg-[#edf2e9] text-[#56745d]">
                   <Sparkles size={15} />
                 </span>
                 <div>
@@ -659,7 +691,7 @@ export function LocationExplorer({
                   key={`${message.role}-${index}`}
                   className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[10px] leading-5 ${
                     message.role === "traveler"
-                      ? "ml-auto rounded-br-md bg-[#665ce0] text-white"
+                      ? "ml-auto rounded-br-md bg-[#4d7358] text-white"
                       : "rounded-bl-md bg-[#f4f3fa] text-[#5f6177]"
                   }`}
                 >
@@ -676,13 +708,13 @@ export function LocationExplorer({
                 onChange={(event) => setChatMessage(event.target.value)}
                 placeholder={`Ask about ${destination.name}...`}
                 aria-label="Ask the travel assistant"
-                className="h-10 min-w-0 flex-1 rounded-xl border border-[#e9e9f1] px-3 text-[11px] outline-none transition focus:border-[#c9c4ff] focus:ring-2 focus:ring-[#7166ed]/10"
+                className="h-10 min-w-0 flex-1 rounded-xl border border-[#e9e7df] px-3 text-[11px] outline-none transition focus:border-[#c4d2be] focus:ring-2 focus:ring-[#56745d]/10"
               />
               <button
                 type="submit"
                 aria-label="Send message"
                 disabled={sendingMessage || !chatMessage.trim()}
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#665ce0] text-white transition hover:-translate-y-0.5 hover:bg-[#554bcf] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#355e4d] text-white transition hover:-translate-y-0.5 hover:bg-[#294b3d] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send size={15} />
               </button>
@@ -697,7 +729,7 @@ export function LocationExplorer({
 
         <Link
           href="/#explore"
-          className="mx-auto mt-8 flex w-fit items-center gap-2 text-[11px] font-semibold text-[#6860d8] transition hover:gap-3"
+          className="mx-auto mt-8 flex w-fit items-center gap-2 text-[11px] font-semibold text-[#56745d] transition hover:gap-3"
         >
           <ArrowLeft size={14} /> Back to all destinations <ArrowRight size={13} />
         </Link>

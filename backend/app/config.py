@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     google_maps_api_key: str = ""
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:3b"
+    ollama_timeout_seconds: float = 180.0
     frontend_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     lesser_known_max_reviews: int = 500
     request_timeout_seconds: float = 20.0

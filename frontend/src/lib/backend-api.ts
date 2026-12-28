@@ -50,6 +50,45 @@ export type ChatApiResponse = {
   model: string;
 };
 
+export type TripPlanRequest = {
+  origin: string;
+  destination: string;
+  duration_days: number;
+  travelers: number;
+  budget_inr: number;
+  start_date: string | null;
+  preferences: string[];
+};
+
+export type ItineraryActivity = {
+  time_of_day: "Morning" | "Afternoon" | "Evening";
+  name: string;
+  area: string;
+  description: string;
+  why_it_fits: string;
+};
+
+export type ItineraryDay = {
+  day: number;
+  title: string;
+  overview: string;
+  activities: ItineraryActivity[];
+};
+
+export type GeneratedItinerary = {
+  title: string;
+  overview: string;
+  days: ItineraryDay[];
+  budget_guidance: string;
+  practical_tips: string[];
+  verification_note: string;
+};
+
+export type TripPlanResponse = {
+  itinerary: GeneratedItinerary;
+  model: string;
+};
+
 const backendUrl = (
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");

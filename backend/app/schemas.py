@@ -1,3 +1,6 @@
+from datetime import date
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 
@@ -62,6 +65,9 @@ class ChatContextPlace(BaseModel):
     rating: float | None = None
     user_rating_count: int | None = None
     website_uri: HttpUrl | None = None
+    types: list[str] = Field(default_factory=list, max_length=12)
+    distance_meters: int | None = Field(default=None, ge=0)
+    opening_hours: str | None = None
 
 
 class ChatRequest(BaseModel):
@@ -72,6 +78,51 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+    model: str
+
+
+class TripPlanRequest(BaseModel):
+    origin: str = Field(min_length=2, max_length=160)
+    destination: str = Field(min_length=2, max_length=160)
+    duration_days: int = Field(ge=1, le=14)
+    travelers: int = Field(ge=1, le=8)
+    budget_inr: int = Field(ge=1, le=100_000_000)
+    start_date: date | None = None
+    preferences: list[str] = Field(default_factory=list, max_length=6)
+
+
+class ItineraryActivity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    time_of_day: Literal["Morning", "Afternoon", "Evening"]
+    name: str = Field(min_length=2, max_length=120)
+    area: str = Field(min_length=2, max_length=120)
+    description: str = Field(min_length=8, max_length=500)
+    why_it_fits: str = Field(min_length=8, max_length=300)
+
+
+class ItineraryDay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day: int = Field(ge=1, le=14)
+    title: str = Field(min_length=2, max_length=120)
+    overview: str = Field(min_length=8, max_length=400)
+    activities: list[ItineraryActivity] = Field(min_length=2, max_length=4)
+
+
+class GeneratedItinerary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=2, max_length=120)
+    overview: str = Field(min_length=8, max_length=500)
+    days: list[ItineraryDay] = Field(min_length=1, max_length=14)
+    budget_guidance: str = Field(min_length=8, max_length=500)
+    practical_tips: list[str] = Field(min_length=2, max_length=6)
+    verification_note: str = Field(min_length=8, max_length=300)
+
+
+class TripPlanResponse(BaseModel):
+    itinerary: GeneratedItinerary
     model: str
 
 

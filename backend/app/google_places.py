@@ -83,7 +83,6 @@ class GooglePlacesService:
         include_india_discovery: bool,
     ) -> dict[str, Any]:
         center = await self._find_destination_center(destination)
-        center_point = center.location.model_dump()
         radius_meters = radius_km * 1000
 
         nearby_tasks = {

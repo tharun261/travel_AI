@@ -48,35 +48,35 @@
 }
 
 :root {
-  --background: #f8faff;
-  --foreground: #20243a;
+  --background: #f7f6f1;
+  --foreground: #27352d;
   --card: #ffffff;
-  --card-foreground: #20243a;
+  --card-foreground: #27352d;
   --popover: #ffffff;
-  --popover-foreground: #20243a;
-  --primary: #6258e8;
+  --popover-foreground: #27352d;
+  --primary: #355e4d;
   --primary-foreground: #ffffff;
-  --secondary: #f0efff;
-  --secondary-foreground: #5449d8;
-  --muted: #f3f4f9;
-  --muted-foreground: #85899d;
-  --accent: #f0efff;
-  --accent-foreground: #5449d8;
-  --destructive: #dc5468;
-  --border: #eaebf2;
-  --input: #e8e9f1;
-  --ring: #938bff;
+  --secondary: #edf2e9;
+  --secondary-foreground: #42614a;
+  --muted: #f1f0ea;
+  --muted-foreground: #777f76;
+  --accent: #edf2e9;
+  --accent-foreground: #42614a;
+  --destructive: #bd655f;
+  --border: #e7e5dd;
+  --input: #e5e3db;
+  --ring: #8ca185;
   --radius: 0.9rem;
   --font-sans: var(--font-poppins), "Segoe UI", Arial, sans-serif;
   --font-geist-mono: "SFMono-Regular", Consolas, monospace;
   --sidebar: #ffffff;
-  --sidebar-foreground: #20243a;
-  --sidebar-primary: #6258e8;
+  --sidebar-foreground: #27352d;
+  --sidebar-primary: #355e4d;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f0efff;
-  --sidebar-accent-foreground: #5449d8;
-  --sidebar-border: #eaebf2;
-  --sidebar-ring: #938bff;
+  --sidebar-accent: #edf2e9;
+  --sidebar-accent-foreground: #42614a;
+  --sidebar-border: #e7e5dd;
+  --sidebar-ring: #8ca185;
 }
 
 @layer base {
@@ -119,20 +119,20 @@
   content: "";
   inset: 0;
   background:
-    radial-gradient(ellipse at 4% 3%, rgb(99 102 241 / 10%), transparent 31%),
-    radial-gradient(ellipse at 96% 20%, rgb(6 182 212 / 8%), transparent 29%),
-    radial-gradient(ellipse at 92% 78%, rgb(168 85 247 / 8%), transparent 33%),
-    linear-gradient(180deg, #f8faff 0%, #ffffff 36%, rgb(245 243 255 / 60%) 70%, #f8faff 100%);
+    radial-gradient(ellipse at 3% 5%, rgb(123 151 113 / 11%), transparent 32%),
+    radial-gradient(ellipse at 96% 22%, rgb(202 157 111 / 9%), transparent 30%),
+    radial-gradient(ellipse at 90% 82%, rgb(142 165 143 / 10%), transparent 34%),
+    linear-gradient(180deg, #f7f6f1 0%, #ffffff 38%, rgb(242 243 235 / 72%) 72%, #f7f6f1 100%);
 }
 
 .hero-photo {
   isolation: isolate;
-  background: #29275d;
+  background: #263a30;
 }
 
 .hero-backdrop {
   background-image:
-    linear-gradient(90deg, rgb(22 21 65 / 97%) 0%, rgb(35 32 86 / 88%) 42%, rgb(37 37 84 / 14%) 100%),
+    linear-gradient(90deg, rgb(27 43 34 / 96%) 0%, rgb(35 55 42 / 84%) 42%, rgb(37 57 43 / 12%) 100%),
     url("https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=2000&q=85");
   background-position: center, center 53%;
   background-size: cover;
@@ -143,7 +143,7 @@
   pointer-events: none;
   content: "";
   inset: 45% 0 0;
-  background: linear-gradient(180deg, transparent, rgb(31 29 80 / 42%));
+  background: linear-gradient(180deg, transparent, rgb(26 42 32 / 46%));
 }
 
 .destination-photo {
@@ -159,7 +159,7 @@
 .glass-surface {
   border-color: rgb(255 255 255 / 72%);
   background: rgb(255 255 255 / 80%);
-  box-shadow: 0 16px 45px rgb(32 36 68 / 10%);
+  box-shadow: 0 16px 45px rgb(43 55 43 / 9%);
   backdrop-filter: blur(14px);
 }
 
@@ -178,8 +178,8 @@
 
 .nav-link:hover,
 .nav-link-active {
-  background: #f2f0ff;
-  color: #5d53d9;
+  background: #edf2e9;
+  color: #42614a;
 }
 
 .planner-field {
@@ -192,8 +192,8 @@
 }
 
 .planner-field:focus-within {
-  border-color: #c9c4ff;
-  box-shadow: 0 0 0 3px rgb(101 91 228 / 8%);
+  border-color: #c4d2be;
+  box-shadow: 0 0 0 3px rgb(76 111 82 / 8%);
 }
 
 .planner-label {
@@ -213,14 +213,14 @@
 }
 
 .section-eyebrow {
-  color: #7770df;
+  color: #64806a;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.16em;
 }
 
 .section-title {
-  color: #282a43;
+  color: #28352d;
   font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -246,8 +246,8 @@
 }
 
 .feature-violet {
-  background: #f0edff;
-  color: #7064e5;
+  background: #edf2e9;
+  color: #5d785f;
 }
 
 .feature-blue {
@@ -283,8 +283,8 @@
 }
 
 .day-lavender {
-  background: #f0edff;
-  color: #7064e5;
+  background: #edf2e9;
+  color: #5d785f;
 }
 
 .day-blue {
@@ -357,19 +357,23 @@
     transform: translateY(14px);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-
-    *,
-    *::before,
-    *::after {
-      scroll-behavior: auto !important;
-    }
-  }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

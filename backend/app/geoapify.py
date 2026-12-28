@@ -16,12 +16,6 @@ from app.schemas import (
 
 
 GEOAPIFY_ROOT = "https://api.geoapify.com"
-INDIA_BOUNDS = {
-    "west": 68.0,
-    "south": 6.5,
-    "east": 97.5,
-    "north": 35.7,
-}
 NEARBY_CATEGORIES = {
     "transport": ["public_transport", "railway", "airport"],
     "rest_stops": [
@@ -37,7 +31,6 @@ NEARBY_CATEGORIES = {
         "accommodation.motel",
     ],
 }
-DISCOVERY_CATEGORIES = ["tourism", "leisure", "natural"]
 
 
 class GeoapifyError(Exception):
@@ -191,27 +184,33 @@ class GeoapifyPlacesService:
         return [
             self._place_from_feature(feature, center=center)
             for feature in payload.get("features", [])
+            if _has_display_name(feature)
         ]
 
     async def _search_india(self, query: str) -> list[Place]:
         response = await self._get(
-            f"{GEOAPIFY_ROOT}/v2/places",
+            f"{GEOAPIFY_ROOT}/v1/geocode/search",
             params={
-                "categories": ",".join(DISCOVERY_CATEGORIES),
-                "filter": (
-                    f"rect:{INDIA_BOUNDS['west']},{INDIA_BOUNDS['south']},"
-                    f"{INDIA_BOUNDS['east']},{INDIA_BOUNDS['north']}"
-                ),
-                "name": query,
+                "text": query,
+                "filter": "countrycode:in",
+                "format": "json",
                 "limit": 20,
                 "apiKey": self.settings.geoapify_api_key,
             },
         )
         payload = self._parse_response(response, "Geoapify India search")
-        return [
-            self._place_from_feature(feature)
-            for feature in payload.get("features", [])
-        ]
+        results = payload.get("results", [])
+        places: list[Place] = []
+        seen_ids: set[str] = set()
+        for result in results:
+            if not isinstance(result, dict):
+                continue
+            place = _place_from_geocoding_result(result)
+            if place is None or place.place_id in seen_ids:
+                continue
+            seen_ids.add(place.place_id)
+            places.append(place)
+        return places
 
     def _place_from_feature(
         self,
@@ -267,9 +266,22 @@ class GeoapifyPlacesService:
         )
         if not isinstance(opening_hours, str):
             opening_hours = None
+        display_name = next(
+            (
+                value.strip()
+                for value in (
+                    properties.get("name"),
+                    properties.get("address_line1"),
+                    raw.get("name"),
+                    properties.get("address_line2"),
+                )
+                if isinstance(value, str) and value.strip()
+            ),
+            "Unnamed place",
+        )
         place_values: dict[str, Any] = {
             "place_id": place_id,
-            "name": properties.get("name") or properties.get("address_line1") or "Unnamed place",
+            "name": display_name,
             "address": properties.get("formatted")
             or properties.get("address_line2")
             or None,
@@ -341,6 +353,67 @@ class GeoapifyPlacesService:
         if not isinstance(payload, dict):
             raise GeoapifyError(f"{operation} returned an invalid response.", 502)
         return payload
+
+
+def _has_display_name(feature: dict[str, Any]) -> bool:
+    properties = feature.get("properties", feature)
+    if not isinstance(properties, dict):
+        return False
+    datasource = properties.get("datasource")
+    raw = datasource.get("raw") if isinstance(datasource, dict) else {}
+    if not isinstance(raw, dict):
+        raw = {}
+    return any(
+        isinstance(value, str) and bool(value.strip())
+        for value in (
+            properties.get("name"),
+            properties.get("address_line1"),
+            raw.get("name"),
+            properties.get("address_line2"),
+        )
+    )
+
+
+def _place_from_geocoding_result(result: dict[str, Any]) -> Place | None:
+    place_id = result.get("place_id")
+    if not isinstance(place_id, str) or not place_id.strip():
+        return None
+
+    name = next(
+        (
+            value.strip()
+            for value in (
+                result.get("name"),
+                result.get("address_line1"),
+                result.get("formatted"),
+            )
+            if isinstance(value, str) and value.strip()
+        ),
+        None,
+    )
+    latitude = result.get("lat")
+    longitude = result.get("lon")
+    if (
+        not name
+        or not isinstance(latitude, (int, float))
+        or not isinstance(longitude, (int, float))
+    ):
+        return None
+
+    location = Coordinates(latitude=latitude, longitude=longitude)
+    map_uri = (
+        f"https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}"
+        f"#map=16/{latitude}/{longitude}"
+    )
+    category = result.get("category") or result.get("result_type")
+    return Place(
+        place_id=place_id,
+        name=name,
+        address=result.get("formatted") or result.get("address_line2"),
+        location=location,
+        types=[category] if isinstance(category, str) and category else [],
+        map_uri=map_uri,
+    )
 
 
 def _normalize_http_url(value: Any) -> str | None:

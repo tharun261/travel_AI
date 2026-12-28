@@ -1,6 +1,6 @@
 import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -15,7 +15,7 @@ from app.main import create_app
 def api_client(
     settings: Settings,
     handler: Any | None = None,
-) -> Iterator[TestClient]:
+) -> Generator[TestClient, None, None]:
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler)) if handler else None
     application = create_app(settings=settings, http_client=client)
     try:
@@ -55,6 +55,43 @@ def geo_settings(**overrides: str) -> Settings:
     return Settings(geoapify_api_key="geo-test-key", **overrides)
 
 
+def itinerary_payload(day_count: int) -> dict[str, Any]:
+    return {
+        "title": "A considered Udaipur escape",
+        "overview": "A balanced plan with time for the old city and lakeside walks.",
+        "days": [
+            {
+                "day": day,
+                "title": f"Day {day} at an easy pace",
+                "overview": "Keep the schedule flexible and leave room to pause.",
+                "activities": [
+                    {
+                        "time_of_day": "Morning",
+                        "name": "Explore the old city",
+                        "area": "Old City",
+                        "description": "Walk through the historic lanes at a relaxed pace.",
+                        "why_it_fits": "This leaves time to notice the city's character.",
+                    },
+                    {
+                        "time_of_day": "Afternoon",
+                        "name": "Take a lakeside break",
+                        "area": "Lake Pichola",
+                        "description": "Spend a quiet part of the day near the water.",
+                        "why_it_fits": "It balances sightseeing with an unhurried pause.",
+                    },
+                ],
+            }
+            for day in range(1, day_count + 1)
+        ],
+        "budget_guidance": "Prioritize a central stay and confirm current costs before booking.",
+        "practical_tips": [
+            "Check attraction hours before setting out.",
+            "Allow extra time for getting around the old city.",
+        ],
+        "verification_note": "Confirm current hours, routes, and prices before travel.",
+    }
+
+
 def test_health_reports_provider_configuration_without_exposing_keys() -> None:
     settings = geo_settings(google_maps_api_key="google-test-key")
     with api_client(settings) as client:
@@ -82,11 +119,30 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
     async def geoapify_handler(request: httpx.Request) -> httpx.Response:
         assert request.url.params["apiKey"] == "geo-test-key"
         if request.url.path == "/v1/geocode/search":
+            if request.url.params["text"] == "Taj Mahal":
+                assert request.url.params["filter"] == "countrycode:in"
+                assert request.url.params["format"] == "json"
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "place_id": "geo-discovery",
+                                "name": "Taj Mahal",
+                                "formatted": "Taj Mahal, Agra, India",
+                                "lat": 27.175,
+                                "lon": 78.042,
+                                "result_type": "amenity",
+                            }
+                        ]
+                    },
+                )
             return httpx.Response(
                 200,
                 json={
                     "results": [
                         {
+                            "place_id": "geo-udaipur",
                             "name": "Udaipur",
                             "formatted": "Udaipur, Rajasthan, India",
                             "lat": 24.5854,
@@ -98,20 +154,6 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
 
         assert request.url.path == "/v2/places"
         categories = request.url.params["categories"]
-        if request.url.params.get("name"):
-            assert request.url.params["name"] == "Taj Mahal"
-            return httpx.Response(
-                200,
-                json={
-                    "features": [
-                        geoapify_feature(
-                            "geo-discovery",
-                            "Taj Mahal",
-                            categories=["tourism.attraction"],
-                        )
-                    ]
-                },
-            )
         if "accommodation.hotel" in categories:
             feature = geoapify_feature(
                 "geo-hotel", "Example Hotel", categories=["accommodation.hotel"]
@@ -155,6 +197,92 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
     assert payload["india_discovery"][0]["name"] == "Taj Mahal"
     assert payload["lesser_known_places"] == []
     assert "does not provide review counts" in payload["lesser_known_rule"]
+
+
+def test_places_search_omits_results_without_display_names() -> None:
+    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/geocode/search":
+            if request.url.params["text"] == "Taj Mahal":
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "place_id": "geo-discovery",
+                                "name": "Taj Mahal",
+                                "formatted": "Taj Mahal, Agra, India",
+                                "lat": 27.175,
+                                "lon": 78.042,
+                            },
+                            {
+                                "place_id": "unnamed-discovery",
+                                "lat": 27.16,
+                                "lon": 78.03,
+                            },
+                        ]
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "place_id": "geo-udaipur",
+                            "name": "Udaipur",
+                            "formatted": "Udaipur, Rajasthan, India",
+                            "lat": 24.5854,
+                            "lon": 73.7125,
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "features": [
+                    geoapify_feature("named-place", "Named place"),
+                    {
+                        "type": "Feature",
+                        "geometry": {
+                            "type": "Point",
+                            "coordinates": [73.711, 24.581],
+                        },
+                        "properties": {
+                            "place_id": "unnamed-place",
+                            "categories": ["tourism.attraction"],
+                        },
+                    },
+                ]
+            },
+        )
+
+    with api_client(geo_settings(), geoapify_handler) as client:
+        response = client.get(
+            "/api/places/search",
+            params={"destination": "Udaipur, India"},
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert all(
+        len(places) == 1
+        for places in (
+            payload["nearby"]["transport"],
+            payload["nearby"]["rest_stops"],
+            payload["nearby"]["hotels"],
+            payload["india_discovery"],
+        )
+    )
+    assert all(
+        place["name"] != "Unnamed place"
+        for group in (
+            payload["nearby"]["transport"],
+            payload["nearby"]["rest_stops"],
+            payload["nearby"]["hotels"],
+            payload["india_discovery"],
+        )
+        for place in group
+    )
 
 
 def test_places_search_rejects_radius_over_limit() -> None:
@@ -235,7 +363,8 @@ def test_geoapify_details_are_enriched_with_google_ratings_and_reviews() -> None
 
 
 def test_geoapify_details_work_without_optional_google_enrichment() -> None:
-    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+    async def geoapify_handler(_request: httpx.Request) -> httpx.Response:
+        del _request
         return httpx.Response(
             200,
             json={
@@ -261,6 +390,7 @@ def test_geoapify_details_work_without_optional_google_enrichment() -> None:
 
 def test_geoapify_errors_redact_api_key() -> None:
     async def invalid_key_handler(request: httpx.Request) -> httpx.Response:
+        del request
         return httpx.Response(401, json={"message": "Invalid key: geo-test-key"})
 
     with api_client(geo_settings(), invalid_key_handler) as client:
@@ -281,6 +411,8 @@ def test_chat_uses_configured_qwen_model() -> None:
         assert body["model"] == "qwen2.5:3b"
         assert body["stream"] is False
         assert body["messages"][0]["role"] == "system"
+        assert '"distance_meters": 420' in body["messages"][1]["content"]
+        assert '"opening_hours": "Listed hours"' in body["messages"][1]["content"]
         return httpx.Response(
             200,
             json={"message": {"content": "Check the official site for current menus."}},
@@ -292,7 +424,14 @@ def test_chat_uses_configured_qwen_model() -> None:
             json={
                 "message": "Is a menu available?",
                 "destination": "Udaipur",
-                "context": [{"name": "Example Hotel", "rating": 4.5}],
+                "context": [
+                    {
+                        "name": "Example Hotel",
+                        "rating": 4.5,
+                        "distance_meters": 420,
+                        "opening_hours": "Listed hours",
+                    }
+                ],
             },
         )
 
@@ -304,8 +443,8 @@ def test_chat_uses_configured_qwen_model() -> None:
 
 
 def test_chat_reports_ollama_unavailable() -> None:
-    async def offline_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("offline", request=request)
+    async def offline_handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("offline", request=_request)
 
     with api_client(Settings(), offline_handler) as client:
         response = client.post(
@@ -322,6 +461,111 @@ def test_chat_rejects_blank_message() -> None:
         response = client.post(
             "/api/chat",
             json={"message": "  ", "destination": "Manali"},
+        )
+
+    assert response.status_code == 422
+
+
+def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> None:
+    async def ollama_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/chat"
+        body = json.loads(request.content)
+        assert body["model"] == "qwen2.5:3b"
+        assert body["stream"] is False
+        assert "properties" in body["format"]
+        details = json.loads(body["messages"][1]["content"])
+        assert details == {
+            "origin": "New Delhi",
+            "destination": "Udaipur",
+            "duration_days": 3,
+            "travelers": 2,
+            "budget_inr": 35000,
+            "start_date": "2027-01-18",
+            "preferences": ["Culture", "Foodie"],
+        }
+        return httpx.Response(
+            200,
+            json={"message": {"content": json.dumps(itinerary_payload(3))}},
+        )
+
+    with api_client(Settings(ollama_model="qwen2.5:3b"), ollama_handler) as client:
+        response = client.post(
+            "/api/trips/plan",
+            json={
+                "origin": "New Delhi",
+                "destination": "Udaipur",
+                "duration_days": 3,
+                "travelers": 2,
+                "budget_inr": 35000,
+                "start_date": "2027-01-18",
+                "preferences": ["Culture", "Foodie"],
+            },
+        )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["model"] == "qwen2.5:3b"
+    assert result["itinerary"]["title"] == "A considered Udaipur escape"
+    assert [day["day"] for day in result["itinerary"]["days"]] == [1, 2, 3]
+    assert len(result["itinerary"]["days"][0]["activities"]) == 2
+
+
+def test_trip_plan_rejects_incomplete_itinerary() -> None:
+    async def ollama_handler(_request: httpx.Request) -> httpx.Response:
+        del _request
+        return httpx.Response(
+            200,
+            json={"message": {"content": json.dumps(itinerary_payload(2))}},
+        )
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/trips/plan",
+            json={
+                "origin": "New Delhi",
+                "destination": "Udaipur",
+                "duration_days": 3,
+                "travelers": 2,
+                "budget_inr": 35000,
+            },
+        )
+
+    assert response.status_code == 502
+    assert "incomplete itinerary" in response.json()["detail"]
+
+
+def test_trip_plan_rejects_malformed_ollama_message() -> None:
+    async def ollama_handler(_request: httpx.Request) -> httpx.Response:
+        del _request
+        return httpx.Response(200, json={"message": "unexpected response shape"})
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/trips/plan",
+            json={
+                "origin": "New Delhi",
+                "destination": "Udaipur",
+                "duration_days": 1,
+                "travelers": 2,
+                "budget_inr": 35000,
+            },
+        )
+
+    assert response.status_code == 502
+    assert "empty or invalid itinerary" in response.json()["detail"]
+
+
+def test_trip_plan_validates_requested_duration() -> None:
+    with api_client(Settings()) as client:
+        response = client.post(
+            "/api/trips/plan",
+            json={
+                "origin": "New Delhi",
+                "destination": "Udaipur",
+                "duration_days": 15,
+                "travelers": 2,
+                "budget_inr": 35000,
+            },
         )
 
     assert response.status_code == 422

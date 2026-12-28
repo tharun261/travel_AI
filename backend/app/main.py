@@ -1,5 +1,5 @@
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -8,7 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import Settings, get_settings
 from app.geoapify import GeoapifyError, GeoapifyPlacesService
 from app.ollama import OllamaError, OllamaService
-from app.schemas import ChatRequest, ChatResponse, PlaceDetails, PlaceSearchResponse
+from app.schemas import (
+    ChatRequest,
+    ChatResponse,
+    PlaceDetails,
+    PlaceSearchResponse,
+    TripPlanRequest,
+    TripPlanResponse,
+)
 
 
 def create_app(
@@ -18,7 +25,7 @@ def create_app(
     app_settings = settings or get_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         if app.state.http_client is None:
             async with httpx.AsyncClient(
                 timeout=app_settings.request_timeout_seconds
@@ -130,6 +137,25 @@ def create_app(
                 status_code=error.status_code, detail=str(error)
             ) from error
         return ChatResponse(**response)
+
+    @application.post("/api/trips/plan", response_model=TripPlanResponse)
+    async def plan_trip(
+        body: TripPlanRequest,
+        request: Request,
+    ) -> TripPlanResponse:
+        try:
+            itinerary = await OllamaService(
+                request.app.state.http_client,
+                request.app.state.settings,
+            ).plan(body)
+        except OllamaError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=str(error)
+            ) from error
+        return TripPlanResponse(
+            itinerary=itinerary,
+            model=request.app.state.settings.ollama_model,
+        )
 
     return application
 

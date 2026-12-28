@@ -1,6 +1,7 @@
 import { destinations, destinationSlug, type Destination } from "@/lib/travel-data";
 
 export type NearbyPlace = {
+  id?: string;
   name: string;
   category: string;
   distance: string;

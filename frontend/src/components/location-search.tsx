@@ -31,12 +31,12 @@ export function LocationSearch() {
         onChange={(event) => setQuery(event.target.value)}
         aria-label="Search a destination"
         placeholder="Search anywhere in India — try Ooty, Goa, or Dharamshala"
-        className="h-11 min-w-0 flex-1 rounded-xl border border-[#e9e9f1] bg-white px-3.5 text-[12px] text-[#34364e] outline-none transition placeholder:text-[#a0a2b1] focus:border-[#c9c4ff] focus:ring-2 focus:ring-[#7166ed]/10 sm:border-0 sm:bg-transparent sm:px-1 sm:focus:ring-0"
+        className="h-11 min-w-0 flex-1 rounded-xl border border-[#e8e5dc] bg-white px-3.5 text-[12px] text-[#343f36] outline-none transition placeholder:text-[#969d94] focus:border-[#c4d2be] focus:ring-2 focus:ring-[#56745d]/10 sm:border-0 sm:bg-transparent sm:px-1 sm:focus:ring-0"
       />
       <button
         type="submit"
         disabled={!query.trim()}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#7166ed] to-[#564bd6] px-5 text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(96,83,225,0.18)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(96,83,225,0.25)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(53,94,77,0.18)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] hover:shadow-[0_12px_24px_rgba(53,94,77,0.25)] disabled:cursor-not-allowed disabled:opacity-50"
       >
         Explore destination <ArrowRight size={14} />
       </button>

@@ -92,11 +92,11 @@ export function HotelDetail({
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 shadow-[0_8px_30px_rgba(36,39,79,0.04)] backdrop-blur-xl">
         <div className="mx-auto flex h-[70px] max-w-[1200px] items-center justify-between px-5 sm:px-8">
           <Link href="/#home" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-[#786cf1] to-[#5146d7] text-white shadow-md">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-[#54765f] to-[#355e4d] text-white shadow-md">
               <MapPin size={18} />
             </span>
             <span className="text-[14px] font-extrabold tracking-[-0.05em] text-[#282942]">
-              TRAVELMATE<span className="text-[#6860e9]"> AI</span>
+              TRAVELMATE<span className="text-[#54765f]"> AI</span>
             </span>
           </Link>
           <Link
