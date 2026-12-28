@@ -45,6 +45,12 @@ export type PlaceSearchResponse = {
   lesser_known_rule: string;
 };
 
+export type MoodPlaceSearchResponse = {
+  destination: PlaceSearchResponse["destination"];
+  radius_km: number;
+  mood_places: PlaceSummary[];
+};
+
 export type ChatApiResponse = {
   reply: string;
   model: string;

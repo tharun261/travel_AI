@@ -11,10 +11,13 @@ export function LocationSearch() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const destination = query.trim();
-    if (!destination) return;
+    const searchText = query.trim();
+    if (!searchText) return;
+    const destination = /,\s*india$/i.test(searchText)
+      ? searchText
+      : `${searchText}, India`;
     router.push(
-      `/locations/${destinationSlug(destination)}?q=${encodeURIComponent(destination)}`,
+      `/locations/${destinationSlug(searchText)}?q=${encodeURIComponent(destination)}`,
     );
   }
 
