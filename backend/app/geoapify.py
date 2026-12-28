@@ -9,6 +9,7 @@ from app.google_places import GooglePlacesError, GooglePlacesService
 from app.schemas import (
     Coordinates,
     DestinationCenter,
+    MoodPlaceSearchResponse,
     NearbyPlaces,
     Place,
     PlaceDetails,
@@ -30,6 +31,14 @@ NEARBY_CATEGORIES = {
         "accommodation.hostel",
         "accommodation.motel",
     ],
+}
+MOOD_PLACE_CATEGORIES = {
+    "Nature": ["natural", "leisure.park"],
+    "Foodie": ["catering.restaurant", "catering.cafe"],
+    "Culture": ["tourism", "entertainment.museum"],
+    "Adventure": ["sport", "natural"],
+    "Relaxation": ["leisure.park", "leisure.spa"],
+    "Nightlife": ["catering.bar", "catering.pub"],
 }
 
 
@@ -82,6 +91,35 @@ class GeoapifyPlacesService:
                 "Geoapify does not provide review counts to identify lesser-known "
                 "places using the previous rating/review heuristic."
             ),
+        }
+
+    async def recommend_for_moods(
+        self,
+        destination: str,
+        radius_km: float,
+        moods: list[str],
+    ) -> dict[str, Any]:
+        center = await self._find_destination_center(destination)
+        categories = list(
+            dict.fromkeys(
+                category
+                for mood in moods
+                for category in MOOD_PLACE_CATEGORIES.get(mood, [])
+            )
+        )
+        mood_places = (
+            await self._search_nearby(
+                categories=categories,
+                center=center.location,
+                radius_meters=radius_km * 1000,
+            )
+            if categories
+            else []
+        )
+        return {
+            "destination": center,
+            "radius_km": radius_km,
+            "mood_places": mood_places,
         }
 
     async def get_details(self, place_id: str) -> PlaceDetails:

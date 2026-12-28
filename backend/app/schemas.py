@@ -58,6 +58,12 @@ class PlaceSearchResponse(BaseModel):
     lesser_known_rule: str
 
 
+class MoodPlaceSearchResponse(BaseModel):
+    destination: DestinationCenter
+    radius_km: float
+    mood_places: list[Place] = Field(default_factory=list)
+
+
 class ChatContextPlace(BaseModel):
     name: str
     category: str | None = None

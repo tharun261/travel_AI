@@ -15,13 +15,11 @@ import {
   Heart,
   LoaderCircle,
   MapPin,
-  Menu,
   Plane,
   Sparkles,
   Sun,
   Users,
   Wallet,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -67,7 +65,10 @@ import {
 import {
   requestBackend,
   type TripPlanResponse,
+  type TripPlanRequest,
 } from "@/lib/backend-api";
+import { saveTrip } from "@/lib/trip-storage";
+import { SiteHeader } from "@/components/site-header";
 import {
   FadeIn,
   StaggerContainer,
@@ -89,10 +90,16 @@ const budgetBreakdown: {
   { label: "Experiences", amount: "₹5,000", percent: 15, color: "#c98072" },
 ];
 
-export function TravelMateDashboard() {
+export function TravelMateDashboard({
+  view = "home",
+  initialDestination = "Udaipur",
+}: {
+  view?: "home" | "planner";
+  initialDestination?: string;
+}) {
   const shouldReduceMotion = useReducedMotion();
   const [origin, setOrigin] = useState("New Delhi");
-  const [destination, setDestination] = useState("Udaipur");
+  const [destination, setDestination] = useState(initialDestination);
   const [duration, setDuration] = useState("3");
   const [travelers, setTravelers] = useState("2");
   const [budget, setBudget] = useState("35,000");
@@ -106,8 +113,8 @@ export function TravelMateDashboard() {
   const [tripPlan, setTripPlan] = useState<TripPlanResponse | null>(null);
   const [tripError, setTripError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [savedDestinations, setSavedDestinations] = useState<string[]>([]);
+  const [tripStorageError, setTripStorageError] = useState<string | null>(null);
 
   const formattedDate = selectedDate
     ? selectedDate.toLocaleDateString("en-IN", {
@@ -148,8 +155,7 @@ export function TravelMateDashboard() {
     { icon: Wallet, value: `₹${budget || "—"}` },
   ];
   const assistantDestination = destination.trim() || "Udaipur";
-  const assistantSlug = destinationSlug(assistantDestination) || "custom";
-  const assistantHref = `/locations/${assistantSlug}?q=${encodeURIComponent(
+  const assistantHref = `/assistant?destination=${encodeURIComponent(
     assistantDestination,
   )}#ai-assistant`;
 
@@ -179,6 +185,7 @@ export function TravelMateDashboard() {
     setTripDialogOpen(true);
     setTripPlan(null);
     setTripError(null);
+    setTripStorageError(null);
     if (!origin.trim() || !destination.trim()) {
       setTripError("Add both a starting point and a destination.");
       return;
@@ -191,27 +198,40 @@ export function TravelMateDashboard() {
 
     setIsGenerating(true);
     try {
+      const request: TripPlanRequest = {
+        origin: origin.trim(),
+        destination: destination.trim(),
+        duration_days: Number(duration),
+        travelers: Number(travelers),
+        budget_inr: budgetInr,
+        start_date: selectedDate
+          ? `${selectedDate.getFullYear()}-${String(
+              selectedDate.getMonth() + 1,
+            ).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(
+              2,
+              "0",
+            )}`
+          : null,
+        preferences,
+      };
       const result = await requestBackend<TripPlanResponse>("/api/trips/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          origin: origin.trim(),
-          destination: destination.trim(),
-          duration_days: Number(duration),
-          travelers: Number(travelers),
-          budget_inr: budgetInr,
-          start_date: selectedDate
-            ? `${selectedDate.getFullYear()}-${String(
-                selectedDate.getMonth() + 1,
-              ).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(
-                2,
-                "0",
-              )}`
-            : null,
-          preferences,
-        }),
+        body: JSON.stringify(request),
       });
       setTripPlan(result);
+      try {
+        saveTrip({
+          id: `${Date.now()}`,
+          saved_at: new Date().toISOString(),
+          request,
+          response: result,
+        });
+      } catch {
+        setTripStorageError(
+          "Your plan was generated, but this browser couldn't save it to My Trips.",
+        );
+      }
     } catch (error) {
       setTripError(
         error instanceof Error
@@ -230,83 +250,14 @@ export function TravelMateDashboard() {
 
   return (
     <main className="ambient-background min-h-screen overflow-hidden">
-      <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 shadow-[0_8px_30px_rgba(36,39,79,0.04)] backdrop-blur-xl">
-        <div className="mx-auto flex h-[76px] max-w-[1320px] items-center justify-between px-5 sm:px-8 lg:px-10">
-          <a
-            href="#home"
-            className="flex items-center gap-2.5"
-            aria-label="Travelmate AI home"
-          >
-            <span className="flex size-10 items-center justify-center rounded-[14px] bg-linear-to-br from-[#54765f] to-[#355e4d] text-white shadow-[0_8px_18px_rgba(53,94,77,0.24)]">
-              <Compass size={21} strokeWidth={2.2} />
-            </span>
-            <span className="text-[16px] font-extrabold tracking-[-0.06em] text-[#26352c]">
-              TRAVELMATE<span className="text-[#54765f]"> AI</span>
-            </span>
-          </a>
-
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-            <a className="nav-link nav-link-active" href="#home">
-              Home
-            </a>
-            <a className="nav-link" href="#explore">
-              Explore
-            </a>
-            <a className="nav-link" href="#my-trips">
-              My Trips
-            </a>
-            <a className="nav-link" href="#ai-assistant">
-              AI Assistant
-            </a>
-          </nav>
-
-          <div className="hidden items-center gap-4 sm:flex">
-            <span className="hidden text-[12px] font-medium text-[#777f76] lg:block">
-              A little room for your next escape
-            </span>
-            <a
-              href="#planner"
-              className="rounded-full bg-[#355e4d] px-4 py-2.5 text-[11px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#294b3d]"
-            >
-              Start planning
-            </a>
-          </div>
-          <Button
-            className="size-10 rounded-xl md:hidden"
-            variant="ghost"
-            size="icon"
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-          </Button>
-        </div>
-        {mobileMenuOpen && (
-          <nav className="grid gap-1 border-t border-[#ececf3] bg-white px-5 py-3 md:hidden">
-            {[
-              ["Home", "#home"],
-              ["Explore", "#explore"],
-              ["My Trips", "#my-trips"],
-              ["AI Assistant", "#ai-assistant"],
-            ].map(([label, href]) => (
-              <a
-                key={label}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#565970] hover:bg-[#f5f4ff]"
-                href={href}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-        )}
-      </header>
+      <SiteHeader />
 
       <div className="mx-auto max-w-[1320px] px-5 pb-20 sm:px-8 lg:px-10">
-        <section
-          id="home"
-          className="hero-photo relative mt-7 min-h-[348px] overflow-hidden rounded-[30px] px-7 py-9 text-white shadow-[0_22px_55px_rgba(38,60,46,0.18)] sm:px-10 sm:py-11 lg:mt-9 lg:min-h-[368px] lg:px-14"
-        >
+        {view === "home" && (
+          <section
+            id="home"
+            className="hero-photo relative mt-7 min-h-[300px] overflow-hidden rounded-[30px] px-7 py-9 text-white shadow-[0_22px_55px_rgba(38,60,46,0.18)] sm:px-10 sm:py-11 lg:mt-9 lg:min-h-[320px] lg:px-14"
+          >
           <motion.div
             aria-hidden="true"
             className="hero-backdrop absolute inset-0"
@@ -327,33 +278,31 @@ export function TravelMateDashboard() {
             <motion.div variants={heroItemVariants}>
             <Badge className="mb-5 gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.16em] text-white backdrop-blur-md hover:bg-white/10">
               <Sparkles size={12} />
-              TRAVEL, AT YOUR OWN PACE
+              LET’S FIND YOUR NEXT PLACE
             </Badge>
             </motion.div>
             <motion.div variants={heroItemVariants}>
-            <h1 className="max-w-[550px] text-[38px] leading-[1.08] font-semibold tracking-[-0.055em] sm:text-[48px] lg:text-[54px]">
-              The world is big.
-              <br />
-              <span className="text-[#d7e3cf]">Your plans can be simple.</span>
+            <h1 className="max-w-[610px] text-[38px] leading-[1.08] font-semibold tracking-[-0.055em] sm:text-[48px] lg:text-[54px]">
+              Where are you going?
             </h1>
             </motion.div>
             <motion.div variants={heroItemVariants}>
             <p className="mt-4 max-w-[420px] text-[14px] leading-6 text-white/75 sm:text-[15px]">
-              Tell us what feels like you. We’ll take care of the little details
-              that make a trip unforgettable.
+              Share where you’re starting, who’s coming, and what you love. We’ll
+              turn it into a thoughtful day-by-day travel plan.
             </p>
             </motion.div>
             <motion.div variants={heroItemVariants}>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="#planner"
+              <Link
+                href="/plan"
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-bold text-[#355e4d] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#f1f5ed]"
               >
                 Plan a trip <ArrowRight size={16} />
-              </a>
+              </Link>
               <span className="inline-flex items-center gap-2 text-[12px] font-medium text-white/70">
                 <Compass size={14} className="text-white/75" />
-                Thoughtful plans, with room to wander
+                Made around your pace and interests
               </span>
             </div>
             </motion.div>
@@ -369,9 +318,28 @@ export function TravelMateDashboard() {
               </div>
             </div>
           </div>
-        </section>
+          </section>
+        )}
 
-        <section id="planner" className="relative z-20 -mt-7 px-0 sm:px-5 lg:px-10">
+        {view === "planner" && (
+          <div className="mx-auto max-w-[900px] pt-8 sm:pt-12">
+            <p className="section-eyebrow">YOUR NEXT JOURNEY</p>
+            <h1 className="mt-2 text-[32px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[42px]">
+              Where are you going?
+            </h1>
+            <p className="mt-2 max-w-[620px] text-[13px] leading-6 text-[#777f76]">
+              Add your route, group size, budget, and interests. Qwen will shape
+              them into a practical first-draft itinerary.
+            </p>
+          </div>
+        )}
+
+        <section
+          id="planner"
+          className={`relative z-20 px-0 sm:px-5 lg:px-10 ${
+            view === "home" ? "-mt-7" : "mx-auto mt-7 max-w-[900px] sm:mt-8"
+          }`}
+        >
           <FadeIn>
           <Card className="glass-surface overflow-visible rounded-[24px] border bg-white/80">
             <CardHeader className="flex flex-row items-start justify-between gap-4 px-5 pb-1 pt-6 sm:px-8 sm:pt-7">
@@ -580,6 +548,8 @@ export function TravelMateDashboard() {
           </FadeIn>
         </section>
 
+        {view === "home" && (
+          <>
         <section className="mt-14 sm:mt-[72px]" aria-labelledby="features-heading">
           <div className="mb-6 flex items-end justify-between gap-3">
             <div>
@@ -831,12 +801,12 @@ export function TravelMateDashboard() {
               <p className="section-eyebrow">GO ON, GET INSPIRED</p>
               <h2 className="section-title mt-2">Places you might fall for</h2>
             </div>
-            <a
-              href="#planner"
+            <Link
+              href="/explore"
               className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6258df] transition hover:gap-2"
             >
               Explore all <ArrowRight size={14} />
-            </a>
+            </Link>
           </div>
           <LocationSearch />
           <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -883,17 +853,13 @@ export function TravelMateDashboard() {
                   </div>
                   <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
                     <p className="text-[11px] leading-5 text-[#777a8f]">{place.description}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDestination(place.name);
-                        document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" });
-                      }}
+                    <Link
+                      href={`/plan?destination=${encodeURIComponent(place.name)}`}
                       aria-label={`Plan a trip to ${place.name}`}
                       className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#e9e6de] text-[#56745d] transition duration-300 hover:scale-110 hover:border-[#cbd9c7] hover:bg-[#f0f4eb]"
                     >
                       <ArrowUpRight size={15} />
-                    </button>
+                    </Link>
                   </CardContent>
                 </Card>
                 </StaggerItem>
@@ -944,6 +910,8 @@ export function TravelMateDashboard() {
             Thoughtful trips start with a little curiosity.
           </p>
         </footer>
+          </>
+        )}
       </div>
 
       <Dialog open={tripDialogOpen} onOpenChange={setTripDialogOpen}>
@@ -1015,6 +983,14 @@ export function TravelMateDashboard() {
             )}
             {tripPlan && (
               <div className="space-y-5">
+                {tripStorageError && (
+                  <p
+                    className="rounded-xl border border-[#f1e6c8] bg-[#fffbf1] px-4 py-3 text-[11px] leading-5 text-[#8d7444]"
+                    role="status"
+                  >
+                    {tripStorageError}
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[15px] font-bold tracking-[-0.02em] text-[#303b32]">
                     Your day-by-day plan

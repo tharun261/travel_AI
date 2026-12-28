@@ -160,7 +160,9 @@ class OllamaService:
                                 "Return only JSON matching the supplied "
                                 "schema. Create exactly the requested number of "
                                 "numbered days, with a coherent pace and 2–4 "
-                                "time-ordered activities per day. Use the origin, "
+                                "time-ordered activities per day. Make the title "
+                                "and overview match the exact requested duration "
+                                "and route. Use the origin, "
                                 "destination, traveler count, budget, date, and "
                                 "preferences to make the plan feel personal and "
                                 "feasible. Assume travelers have reached the "
@@ -227,8 +229,20 @@ class OllamaService:
             raise OllamaError(
                 "Ollama returned an incomplete itinerary. Please try again.", 502
             )
+        traveler_label = (
+            "traveler" if request.travelers == 1 else "travelers"
+        )
         return itinerary.model_copy(
             update={
+                "title": (
+                    f"{request.duration_days}-Day Trip to "
+                    f"{request.destination.strip()[:100]}"
+                ),
+                "overview": (
+                    f"A {request.duration_days}-day first draft for "
+                    f"{request.travelers} {traveler_label}, from "
+                    f"{request.origin.strip()} to {request.destination.strip()}."
+                ),
                 "budget_guidance": (
                     f"Treat ₹{request.budget_inr:,} as the total planning cap for "
                     f"{request.travelers} "

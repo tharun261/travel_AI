@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Check,
   Coffee,
@@ -15,6 +14,7 @@ import {
 import type { Hotel, LocationContent } from "@/lib/location-content";
 import { destinationSlug } from "@/lib/travel-data";
 import { MapPreview } from "@/components/map-preview";
+import { SiteHeader } from "@/components/site-header";
 import { requestBackend, type PlaceDetails } from "@/lib/backend-api";
 
 export function HotelDetail({
@@ -89,28 +89,11 @@ export function HotelDetail({
 
   return (
     <main className="ambient-background min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 shadow-[0_8px_30px_rgba(36,39,79,0.04)] backdrop-blur-xl">
-        <div className="mx-auto flex h-[70px] max-w-[1200px] items-center justify-between px-5 sm:px-8">
-          <Link href="/#home" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-[#54765f] to-[#355e4d] text-white shadow-md">
-              <MapPin size={18} />
-            </span>
-            <span className="text-[14px] font-extrabold tracking-[-0.05em] text-[#282942]">
-              TRAVELMATE<span className="text-[#54765f]"> AI</span>
-            </span>
-          </Link>
-          <Link
-            href={`/locations/${destinationSlug(destination.name)}${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ""}`}
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold text-[#686a7f] transition hover:bg-[#f2f0ff] hover:text-[#5b50d7]"
-          >
-            <ArrowLeft size={14} /> {destination.name}
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
 
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-7 sm:px-8 sm:pt-10">
         <nav aria-label="Breadcrumb" className="mb-5 flex gap-2 text-[10px] text-[#8d90a2]">
-          <Link href="/#explore" className="hover:text-[#6258dc]">Destinations</Link>
+          <Link href="/explore" className="hover:text-[#56745d]">Destinations</Link>
           <span>/</span>
           <Link
             href={`/locations/${destinationSlug(destination.name)}${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ""}`}

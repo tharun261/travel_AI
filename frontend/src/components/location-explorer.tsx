@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bot,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import type { LocationContent, NearbyPlace } from "@/lib/location-content";
 import { destinationSlug } from "@/lib/travel-data";
+import { SiteHeader } from "@/components/site-header";
 import { MapPreview } from "@/components/map-preview";
 import {
   requestBackend,
@@ -148,6 +148,7 @@ export function LocationExplorer({
     async function loadPlaces() {
       setPlacesLoading(true);
       setPlacesError(null);
+      setPlaceResults(null);
       try {
         const results = await requestBackend<PlaceSearchResponse>(
           `/api/places/search?${params.toString()}`,
@@ -284,24 +285,7 @@ export function LocationExplorer({
 
   return (
     <main className="ambient-background min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 shadow-[0_8px_30px_rgba(36,39,79,0.04)] backdrop-blur-xl">
-        <div className="mx-auto flex h-[70px] max-w-[1200px] items-center justify-between px-5 sm:px-8">
-          <Link href="/#home" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-[#54765f] to-[#355e4d] text-white shadow-md">
-              <MapPin size={18} />
-            </span>
-            <span className="text-[14px] font-extrabold tracking-[-0.05em] text-[#28352d]">
-              TRAVELMATE<span className="text-[#54765f]"> AI</span>
-            </span>
-          </Link>
-          <Link
-            href="/#explore"
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold text-[#68736a] transition hover:bg-[#edf2e9] hover:text-[#42614a]"
-          >
-            <ArrowLeft size={14} /> All destinations
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
 
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-7 sm:px-8 sm:pt-10">
         <section
@@ -728,10 +712,11 @@ export function LocationExplorer({
         </section>
 
         <Link
-          href="/#explore"
+          href="/explore"
           className="mx-auto mt-8 flex w-fit items-center gap-2 text-[11px] font-semibold text-[#56745d] transition hover:gap-3"
         >
-          <ArrowLeft size={14} /> Back to all destinations <ArrowRight size={13} />
+          <ArrowRight size={14} className="rotate-180" /> Back to all destinations
+          <ArrowRight size={13} />
         </Link>
       </div>
     </main>

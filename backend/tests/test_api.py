@@ -199,6 +199,70 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
     assert "does not provide review counts" in payload["lesser_known_rule"]
 
 
+def test_mood_recommendations_use_selected_geoapify_categories() -> None:
+    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/geocode/search":
+            assert request.url.params["text"] == "Hampi, India"
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "place_id": "hampi-center",
+                            "name": "Hampi",
+                            "formatted": "Hampi, Karnataka, India",
+                            "lat": 15.335,
+                            "lon": 76.46,
+                        }
+                    ]
+                },
+            )
+
+        assert request.url.path == "/v2/places"
+        categories = set(request.url.params["categories"].split(","))
+        assert categories == {
+            "tourism",
+            "entertainment.museum",
+            "catering.restaurant",
+            "catering.cafe",
+        }
+        return httpx.Response(
+            200,
+            json={
+                "features": [
+                    geoapify_feature(
+                        "hampi-temple",
+                        "Virupaksha Temple",
+                        categories=["tourism.sights"],
+                        latitude=15.335,
+                        longitude=76.46,
+                    )
+                ]
+            },
+        )
+
+    with api_client(geo_settings(), geoapify_handler) as client:
+        response = client.get(
+            "/api/places/recommendations",
+            params=[
+                ("destination", "Hampi, India"),
+                ("radius_km", "25"),
+                ("mood", "Culture"),
+                ("mood", "Foodie"),
+            ],
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["destination"]["name"] == "Hampi"
+    assert payload["radius_km"] == 25
+    assert payload["mood_places"][0]["name"] == "Virupaksha Temple"
+    assert payload["mood_places"][0]["location"] == {
+        "latitude": 15.335,
+        "longitude": 76.46,
+    }
+
+
 def test_places_search_omits_results_without_display_names() -> None:
     async def geoapify_handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/geocode/search":
@@ -570,9 +634,12 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
             "start_date": "2027-01-18",
             "preferences": ["Culture", "Foodie"],
         }
+        itinerary = itinerary_payload(3)
+        itinerary["title"] = "2-Day Trip Plan from New Delhi to Udaipur"
+        itinerary["overview"] = "This 2-day trip plan explores Udaipur."
         return httpx.Response(
             200,
-            json={"message": {"content": json.dumps(itinerary_payload(3))}},
+            json={"message": {"content": json.dumps(itinerary)}},
         )
 
     with api_client(Settings(ollama_model="qwen2.5:3b"), ollama_handler) as client:
@@ -592,7 +659,10 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
     assert response.status_code == 200
     result = response.json()
     assert result["model"] == "qwen2.5:3b"
-    assert result["itinerary"]["title"] == "A considered Udaipur escape"
+    assert result["itinerary"]["title"] == "3-Day Trip to Udaipur"
+    assert result["itinerary"]["overview"] == (
+        "A 3-day first draft for 2 travelers, from New Delhi to Udaipur."
+    )
     assert [day["day"] for day in result["itinerary"]["days"]] == [1, 2, 3]
     assert len(result["itinerary"]["days"][0]["activities"]) == 2
     assert "₹35,000" in result["itinerary"]["budget_guidance"]

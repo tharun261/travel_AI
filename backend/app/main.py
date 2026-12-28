@@ -11,6 +11,7 @@ from app.ollama import OllamaError, OllamaService
 from app.schemas import (
     ChatRequest,
     ChatResponse,
+    MoodPlaceSearchResponse,
     PlaceDetails,
     PlaceSearchResponse,
     TripPlanRequest,
@@ -97,6 +98,31 @@ def create_app(
                 status_code=error.status_code, detail=str(error)
             ) from error
         return PlaceSearchResponse(**response)
+
+    @application.get(
+        "/api/places/recommendations",
+        response_model=MoodPlaceSearchResponse,
+    )
+    async def recommend_places(
+        request: Request,
+        destination: str = Query(min_length=2, max_length=160),
+        radius_km: float = Query(default=25, ge=1, le=50),
+        mood: list[str] = Query(default=[]),
+    ) -> MoodPlaceSearchResponse:
+        try:
+            response = await GeoapifyPlacesService(
+                request.app.state.http_client,
+                request.app.state.settings,
+            ).recommend_for_moods(
+                destination=destination,
+                radius_km=radius_km,
+                moods=mood,
+            )
+        except GeoapifyError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=str(error)
+            ) from error
+        return MoodPlaceSearchResponse(**response)
 
     @application.get(
         "/api/places/{place_id}", response_model=PlaceDetails
