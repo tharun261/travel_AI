@@ -10,6 +10,7 @@ type MapPlace = {
   category?: string;
   location: Coordinates | null;
 };
+const EMPTY_MAP_PLACES: MapPlace[] = [];
 
 type MapPreviewProps = {
   placeName: string;
@@ -23,7 +24,7 @@ export function MapPreview({
   placeName,
   query,
   center,
-  places = [],
+  places = EMPTY_MAP_PLACES,
   heightClassName = "h-[300px]",
 }: MapPreviewProps) {
   const [mapError, setMapError] = useState<{

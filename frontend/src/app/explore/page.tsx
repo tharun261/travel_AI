@@ -5,20 +5,32 @@ import { LocationSearch } from "@/components/location-search";
 import { Card, CardContent } from "@/components/ui/card";
 import { destinations, destinationSlug } from "@/lib/travel-data";
 
+const indiaSearchSuggestions = [
+  "Hampi, Karnataka",
+  "Jaipur, Rajasthan",
+  "Varanasi, Uttar Pradesh",
+  "Goa",
+  "Ooty, Tamil Nadu",
+  "Ajanta Caves, Maharashtra",
+  "Kaziranga National Park, Assam",
+  "Ziro Valley, Arunachal Pradesh",
+];
+
 export default function ExplorePage() {
   return (
     <main className="ambient-background min-h-screen">
       <SiteHeader />
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-9 sm:px-8 sm:pt-12">
-        <p className="section-eyebrow">GO ON, GET INSPIRED</p>
+        <p className="section-eyebrow">DISCOVER INDIA</p>
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-[32px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[42px]">
-              Places you might fall for
+              Explore destinations across India
             </h1>
             <p className="mt-2 max-w-[620px] text-[13px] leading-6 text-[#777f76]">
-              Browse a few starting points, or search for a place you already
-              have in mind.
+              Search for any city, landmark, temple, national park, or region.
+              Live map and nearby-place coverage depends on the available
+              Geoapify/OpenStreetMap data.
             </p>
           </div>
           <Link
@@ -33,8 +45,35 @@ export default function ExplorePage() {
           <LocationSearch />
         </div>
 
+        <section className="mb-7" aria-labelledby="popular-india-searches">
+          <h2
+            id="popular-india-searches"
+            className="mb-3 text-[11px] font-semibold text-[#646b62]"
+          >
+            Popular searches across India
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {indiaSearchSuggestions.map((place) => {
+              const destination = /(?:,\s*)?india$/i.test(place)
+                ? place
+                : `${place}, India`;
+              return (
+                <Link
+                  key={place}
+                  href={`/locations/${destinationSlug(place)}?q=${encodeURIComponent(destination)}`}
+                  className="rounded-full border border-[#e7e5dd] bg-white/80 px-3 py-2 text-[10px] font-medium text-[#646b62] transition hover:border-[#cbd9c7] hover:bg-[#f5f8f2] hover:text-[#355e4d]"
+                >
+                  {place}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {destinations.map((place) => (
+          {destinations
+            .filter((place) => place.country.endsWith(", India"))
+            .map((place) => (
             <Card
               key={place.name}
               className="destination-card group overflow-hidden rounded-[22px] border-[#e9e6de] bg-white/95 transition duration-300 hover:-translate-y-1 hover:border-[#cbd9c7] hover:shadow-[0_16px_36px_rgba(53,78,58,0.12)]"
@@ -75,7 +114,7 @@ export default function ExplorePage() {
                 <MapPin size={16} className="shrink-0 text-[#65806a]" />
               </CardContent>
             </Card>
-          ))}
+            ))}
         </div>
       </div>
     </main>

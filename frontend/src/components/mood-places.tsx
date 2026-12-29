@@ -3,12 +3,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { MapPreview } from "@/components/map-preview";
-import { requestBackend, type MoodPlaceSearchResponse } from "@/lib/backend-api";
+import {
+  requestBackend,
+  type MoodPlaceSearchResponse,
+  type PlaceSummary,
+} from "@/lib/backend-api";
 
 type MoodPlacesProps = {
   destination: string;
   moods: string[];
 };
+
+type RecommendationState = {
+  key: string;
+  results?: MoodPlaceSearchResponse;
+  error?: string;
+  loading: boolean;
+};
+
+const EMPTY_PLACES: PlaceSummary[] = [];
 
 function formatCategories(categories: string[]) {
   return categories
@@ -32,11 +45,18 @@ function formatDistance(distance: number | null) {
 
 export function MoodPlaces({ destination, moods }: MoodPlacesProps) {
   const [radiusKm, setRadiusKm] = useState(25);
-  const [results, setResults] = useState<MoodPlaceSearchResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [requestState, setRequestState] =
+    useState<RecommendationState | null>(null);
   const destinationQuery = destination.trim();
-  const places = results?.mood_places ?? [];
+  const requestKey = JSON.stringify([destinationQuery, radiusKm, moods]);
+  const currentRequest =
+    requestState?.key === requestKey ? requestState : null;
+  const results = currentRequest?.results ?? null;
+  const error = currentRequest?.error ?? null;
+  const loading =
+    destinationQuery.length >= 2 &&
+    (currentRequest === null || currentRequest.loading);
+  const places = results?.mood_places ?? EMPTY_PLACES;
   const mapPlaces = useMemo(
     () =>
       places.map((place) => ({
@@ -48,12 +68,7 @@ export function MoodPlaces({ destination, moods }: MoodPlacesProps) {
   );
 
   useEffect(() => {
-    if (destinationQuery.length < 2) {
-      setResults(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
+    if (destinationQuery.length < 2) return;
 
     const controller = new AbortController();
     const debounce = window.setTimeout(() => {
@@ -62,27 +77,27 @@ export function MoodPlaces({ destination, moods }: MoodPlacesProps) {
         radius_km: String(radiusKm),
       });
       moods.forEach((mood) => params.append("mood", mood));
-      setLoading(true);
-      setError(null);
+      setRequestState({ key: requestKey, loading: true });
       void requestBackend<MoodPlaceSearchResponse>(
         `/api/places/recommendations?${params.toString()}`,
         { signal: controller.signal },
       )
         .then((response) => {
-          if (!controller.signal.aborted) setResults(response);
+          if (!controller.signal.aborted) {
+            setRequestState({ key: requestKey, results: response, loading: false });
+          }
         })
         .catch((requestError) => {
           if (!controller.signal.aborted) {
-            setResults(null);
-            setError(
-              requestError instanceof Error
-                ? requestError.message
-                : "Could not load places for this destination.",
-            );
+            setRequestState({
+              key: requestKey,
+              error:
+                requestError instanceof Error
+                  ? requestError.message
+                  : "Could not load places for this destination.",
+              loading: false,
+            });
           }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
         });
     }, 350);
 
@@ -90,7 +105,7 @@ export function MoodPlaces({ destination, moods }: MoodPlacesProps) {
       window.clearTimeout(debounce);
       controller.abort();
     };
-  }, [destinationQuery, moods, radiusKm]);
+  }, [destinationQuery, moods, radiusKm, requestKey]);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">

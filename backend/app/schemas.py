@@ -135,6 +135,30 @@ class GeneratedItinerary(BaseModel):
     verification_note: str = Field(min_length=8, max_length=300)
 
 
+class ItineraryActivityDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    time_of_day: Literal["Morning", "Afternoon", "Evening"]
+    name: str = Field(min_length=2, max_length=90)
+    area: str = Field(min_length=2, max_length=70)
+
+
+class ItineraryDayDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day: int = Field(ge=1, le=14)
+    title: str = Field(min_length=2, max_length=80)
+    overview: str = Field(min_length=8, max_length=140)
+    activities: list[ItineraryActivityDraft] = Field(min_length=2, max_length=2)
+
+
+class GeneratedItineraryDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[ItineraryDayDraft] = Field(min_length=1, max_length=14)
+    practical_tips: list[str] = Field(min_length=2, max_length=3)
+
+
 class TripPlanResponse(BaseModel):
     itinerary: GeneratedItinerary
     model: str

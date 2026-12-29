@@ -1,4 +1,3 @@
-import type { LucideIcon } from "lucide-react";
 import {
   Bot,
   CloudSun,
@@ -6,16 +5,6 @@ import {
   Map,
   WalletCards,
 } from "lucide-react";
-
-export type TripDay = {
-  day: string;
-  title: string;
-  place: string;
-  time: string;
-  detail: string;
-  icon: LucideIcon;
-  color: string;
-};
 
 export type Destination = {
   name: string;
@@ -58,36 +47,6 @@ export const features = [
     tone: "rose",
   },
 ] as const;
-
-export const sampleDays: TripDay[] = [
-  {
-    day: "DAY 01",
-    title: "Arrive & find your bearings",
-    place: "Old City · Lake Pichola",
-    time: "Easy start",
-    detail: "Settle in, then wander the waterfront at your own pace.",
-    icon: Compass,
-    color: "lavender",
-  },
-  {
-    day: "DAY 02",
-    title: "Palaces & old-city lanes",
-    place: "City Palace · Jagdish Chowk",
-    time: "A full day",
-    detail: "Leave room for the palace complex and nearby streets.",
-    icon: Map,
-    color: "blue",
-  },
-  {
-    day: "DAY 03",
-    title: "A slow morning by the water",
-    place: "Fateh Sagar · Sajjangarh",
-    time: "Take it slow",
-    detail: "Choose a lakeside stroll or a viewpoint, depending on the day.",
-    icon: CloudSun,
-    color: "peach",
-  },
-];
 
 export const destinations: Destination[] = [
   {

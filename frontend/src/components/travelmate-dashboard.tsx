@@ -6,18 +6,14 @@ import Link from "next/link";
 import {
   ArrowDownUp,
   ArrowRight,
-  ArrowUpRight,
   Bot,
   CalendarDays,
   Check,
-  Clock3,
   Compass,
-  Heart,
   LoaderCircle,
   MapPin,
   Plane,
   Sparkles,
-  Sun,
   Users,
   Wallet,
   type LucideIcon,
@@ -41,7 +37,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -50,16 +45,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import {
-  destinations,
-  destinationSlug,
   features,
-  sampleDays,
   tripPreferences,
 } from "@/lib/travel-data";
 import {
@@ -75,24 +61,11 @@ import {
   StaggerItem,
 } from "@/components/scroll-motion";
 import { LocationSearch } from "@/components/location-search";
-
-const imageForTrip = destinations.find((place) => place.name === "Udaipur")?.image;
-
-const budgetBreakdown: {
-  label: string;
-  amount: string;
-  percent: number;
-  color: string;
-}[] = [
-  { label: "Stay", amount: "₹13,000", percent: 40, color: "#718b70" },
-  { label: "Getting around", amount: "₹6,500", percent: 20, color: "#94aa95" },
-  { label: "Food & coffee", amount: "₹8,000", percent: 25, color: "#c89d6d" },
-  { label: "Experiences", amount: "₹5,000", percent: 15, color: "#c98072" },
-];
+import { MoodPlaces } from "@/components/mood-places";
 
 export function TravelMateDashboard({
   view = "home",
-  initialDestination = "Udaipur",
+  initialDestination = "",
 }: {
   view?: "home" | "planner";
   initialDestination?: string;
@@ -113,7 +86,6 @@ export function TravelMateDashboard({
   const [tripPlan, setTripPlan] = useState<TripPlanResponse | null>(null);
   const [tripError, setTripError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [savedDestinations, setSavedDestinations] = useState<string[]>([]);
   const [tripStorageError, setTripStorageError] = useState<string | null>(null);
 
   const formattedDate = selectedDate
@@ -154,24 +126,18 @@ export function TravelMateDashboard({
     },
     { icon: Wallet, value: `₹${budget || "—"}` },
   ];
-  const assistantDestination = destination.trim() || "Udaipur";
-  const assistantHref = `/assistant?destination=${encodeURIComponent(
-    assistantDestination,
-  )}#ai-assistant`;
+  const assistantDestination = destination.trim();
+  const assistantHref = assistantDestination
+    ? `/assistant?destination=${encodeURIComponent(
+        assistantDestination,
+      )}#ai-assistant`
+    : "/assistant#ai-assistant";
 
   function togglePreference(preference: string) {
     setPreferences((current) =>
       current.includes(preference)
         ? current.filter((item) => item !== preference)
         : [...current, preference],
-    );
-  }
-
-  function toggleSaved(name: string) {
-    setSavedDestinations((current) =>
-      current.includes(name)
-        ? current.filter((item) => item !== name)
-        : [...current, name],
     );
   }
 
@@ -583,223 +549,15 @@ export function TravelMateDashboard({
           </StaggerContainer>
         </section>
 
-        <section id="my-trips" className="mt-14 scroll-mt-24 sm:mt-[72px]">
-          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="section-eyebrow">A LITTLE INSPIRATION</p>
-              <h2 className="section-title mt-2">Your next trip, taking shape</h2>
-              <p className="section-subtitle mt-1.5 text-[12px] text-[#878a9e]">
-                A sample route and budget for inspiration—not live availability or prices.
-              </p>
-            </div>
-              <Badge className="w-fit rounded-full border border-[#dfe8dc] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#59765f]">
-                UDAIPUR · 3 DAYS
-            </Badge>
-          </div>
-          <FadeIn>
-          <Card className="overflow-hidden rounded-[24px] border-[#eeeff5] bg-white/90 shadow-[0_8px_28px_rgba(37,39,73,0.04)]">
-            <div className="grid lg:grid-cols-[0.82fr_1.18fr]">
-              <FadeIn direction="left" className="relative min-h-[230px] overflow-hidden lg:min-h-full">
-                <div
-                  className="absolute inset-0 bg-cover bg-center"
-                  style={{
-                    backgroundImage: imageForTrip
-                      ? `url("${imageForTrip}")`
-                      : undefined,
-                  }}
-                  role="img"
-                  aria-label="A view of Udaipur's historic city and lake"
-                />
-                <div className="absolute inset-0 bg-linear-to-t from-[#18251f]/85 via-[#18251f]/10 to-transparent" />
-                <Badge className="absolute left-5 top-5 rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md hover:bg-white/15">
-                  <Sparkles size={12} className="mr-1" /> CURATED FOR YOU
-                </Badge>
-                <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7">
-                  <div className="mb-2 flex items-center gap-2 text-[11px] font-medium text-white/75">
-                    <MapPin size={13} /> 3 days · 2 travelers · Culture & food
-                  </div>
-                  <h3 className="text-[28px] font-semibold tracking-[-0.04em] sm:text-[32px]">
-                    Udaipur, unhurried
-                  </h3>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
-                      Sample itinerary
-                    </span>
-                    <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
-                      Example budget · ₹32,500
-                    </span>
-                  </div>
-                </div>
-              </FadeIn>
-              <FadeIn direction="right" className="p-5 sm:p-7 lg:p-8">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div>
-                    <p className="text-[10px] font-bold tracking-[0.14em] text-[#9093a5]">
-                      YOUR TRIP, AT A GLANCE
-                    </p>
-                    <p className="mt-1 text-[13px] font-semibold text-[#2e3047]">
-                      A good mix of seeing things & just being there.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="h-9 w-fit rounded-xl border-[#e5e2d9] px-3 text-[11px] font-semibold text-[#555f58] hover:border-[#cbd9c7] hover:bg-[#f5f8f2] hover:text-[#42614a]"
-                    onClick={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" })}
-                  >
-                    <ArrowUpRight size={14} /> Make it yours
-                  </Button>
-                </div>
-                <Separator className="my-5 bg-[#f0f0f5]" />
-                <Tabs defaultValue="itinerary" className="gap-5">
-                  <TabsList className="grid h-10 w-full grid-cols-4 rounded-xl bg-[#f5f5f9] p-1">
-                    <TabsTrigger className="rounded-lg text-[11px]" value="itinerary">
-                      Itinerary
-                    </TabsTrigger>
-                    <TabsTrigger className="rounded-lg text-[11px]" value="map">
-                      Map
-                    </TabsTrigger>
-                    <TabsTrigger className="rounded-lg text-[11px]" value="budget">
-                      Budget
-                    </TabsTrigger>
-                    <TabsTrigger className="rounded-lg text-[11px]" value="weather">
-                      Weather
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="itinerary" className="mt-0">
-                    <StaggerContainer className="space-y-0.5">
-                      {sampleDays.map((day, index) => {
-                        const Icon = day.icon;
-                        return (
-                          <StaggerItem key={day.day} className="relative flex gap-3 pb-4 last:pb-0">
-                            {index < sampleDays.length - 1 && (
-                              <span className="absolute left-[17px] top-10 h-[calc(100%-30px)] w-px bg-[#e9e9f2]" />
-                            )}
-                            <span className={`day-icon day-${day.color}`}>
-                              <Icon size={15} />
-                            </span>
-                            <div className="min-w-0 flex-1 pt-0.5">
-                              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                <span className="text-[9px] font-bold tracking-[0.13em] text-[#85889b]">
-                                  {day.day}
-                                </span>
-                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9698a9]">
-                                  <Clock3 size={11} /> {day.time}
-                                </span>
-                              </div>
-                              <h4 className="mt-1 text-[12px] font-bold text-[#303149]">
-                                {day.title}
-                              </h4>
-                              <p className="mt-0.5 text-[10px] text-[#85889b]">
-                                {day.place} <span className="mx-1">·</span> {day.detail}
-                              </p>
-                            </div>
-                          </StaggerItem>
-                        );
-                      })}
-                    </StaggerContainer>
-                  </TabsContent>
-                  <TabsContent value="map" className="mt-0">
-                    <div className="map-panel relative flex min-h-[245px] overflow-hidden rounded-[18px] border border-[#ececf2]">
-                      <div className="map-grid absolute inset-0" />
-                      <svg
-                        className="absolute inset-0 h-full w-full"
-                        viewBox="0 0 600 260"
-                        preserveAspectRatio="none"
-                        aria-label="Illustrated route through Udaipur's old city and lakeside"
-                      >
-                        <path
-                          d="M92 68 C170 88 164 150 280 137 S425 94 505 185"
-                          fill="none"
-                          stroke="#829b7c"
-                          strokeDasharray="5 7"
-                          strokeLinecap="round"
-                          strokeWidth="3"
-                        />
-                        {[
-                          [92, 68, "Old City"],
-                          [280, 137, "City Palace"],
-                          [505, 185, "Fateh Sagar"],
-                        ].map(([x, y, name]) => (
-                          <g key={name}>
-                            <circle cx={x} cy={y} r="11" fill="#829b7c" opacity=".16" />
-                            <circle cx={x} cy={y} r="5" fill="#56745d" stroke="white" strokeWidth="2" />
-                            <text x={Number(x) + 10} y={Number(y) - 12} fill="#55566c" fontSize="11" fontWeight="600">
-                              {name}
-                            </text>
-                          </g>
-                        ))}
-                      </svg>
-                      <span className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-2.5 py-1.5 text-[10px] font-semibold text-[#696b80] shadow-sm backdrop-blur">
-                        <MapPin size={11} className="mr-1 inline text-[#56745d]" /> Illustrative route · Udaipur
-                      </span>
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="budget" className="mt-0">
-                    <div className="rounded-[18px] border border-[#f0eff7] bg-[#fbfaff] p-4 sm:p-5">
-                      <p className="mb-4 text-[9px] font-medium leading-4 text-[#85889b]">
-                        Planning example only. These amounts aren’t live quotes and may not
-                        reflect current fares, stays, or your final spend.
-                      </p>
-                      <div className="flex items-end justify-between gap-3">
-                        <div>
-                          <p className="text-[10px] font-semibold text-[#85889b]">ILLUSTRATIVE SAMPLE TOTAL</p>
-                          <p className="mt-1 text-[25px] font-bold tracking-[-0.05em] text-[#2f3048]">₹32,500</p>
-                        </div>
-                        <Badge className="rounded-full border-0 bg-[#e9f8f1] text-[10px] font-semibold text-[#328766]">
-                          ₹2,500 under sample budget
-                        </Badge>
-                      </div>
-                      <div className="mt-5 space-y-3">
-                        {budgetBreakdown.map(({ label, amount, percent, color }) => (
-                          <div key={label}>
-                            <div className="mb-1.5 flex justify-between text-[10px]">
-                              <span className="font-medium text-[#606277]">{label}</span>
-                              <span className="font-semibold text-[#36384e]">{amount}</span>
-                            </div>
-                            <div className="h-1.5 overflow-hidden rounded-full bg-[#ececf3]">
-                              <div
-                                className="h-full rounded-full"
-                                style={{ width: `${percent}%`, backgroundColor: color }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="weather" className="mt-0">
-                    <div className="rounded-[18px] border border-[#e7e8df] bg-[#f7f8f2] p-5 sm:p-6">
-                      <div className="flex items-start gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#718a68]">
-                          <Sun size={19} />
-                        </span>
-                        <div>
-                          <p className="text-[10px] font-semibold tracking-[0.08em] text-[#73816e]">
-                            WEATHER CHECK
-                          </p>
-                          <p className="mt-1 text-[14px] font-semibold text-[#343d35]">
-                            Live forecasts aren’t connected yet.
-                          </p>
-                          <p className="mt-2 text-[11px] leading-5 text-[#747d72]">
-                            Check a current forecast a few days before leaving, then keep
-                            one indoor option and some flexible time in your plan.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              </FadeIn>
-            </div>
-          </Card>
-          </FadeIn>
-        </section>
-
         <section id="explore" className="mt-14 scroll-mt-24 sm:mt-[72px]">
           <div className="mb-6 flex items-end justify-between gap-3">
             <div>
-              <p className="section-eyebrow">GO ON, GET INSPIRED</p>
+              <p className="section-eyebrow">A LITTLE INSPIRATION</p>
               <h2 className="section-title mt-2">Places you might fall for</h2>
+              <p className="section-subtitle mt-1.5 text-[12px] text-[#878a9e]">
+                Live places around {destination.trim() || "your destination"}, picked
+                for {preferences.length ? preferences.join(", ") : "your mood"}.
+              </p>
             </div>
             <Link
               href="/explore"
@@ -809,63 +567,9 @@ export function TravelMateDashboard({
             </Link>
           </div>
           <LocationSearch />
-          <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {destinations.map((place) => {
-              const isSaved = savedDestinations.includes(place.name);
-              return (
-                <StaggerItem key={place.name} className="h-full">
-                <Card className="destination-card group h-full overflow-hidden rounded-[20px] border-[#eeeff5] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#d8d4ff] hover:shadow-[0_16px_36px_rgba(35,38,72,0.10)]">
-                  <div className="relative h-[190px] overflow-hidden sm:h-[210px]">
-                    <div
-                      className="destination-photo absolute inset-0"
-                      style={{ backgroundImage: `url("${place.image}")` }}
-                      role="img"
-                      aria-label={`Scenic view of ${place.name}`}
-                    />
-                    <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/5 to-black/10" />
-                    <Badge className="absolute left-4 top-4 rounded-full border border-white/25 bg-white/20 px-2.5 py-1 text-[9px] font-bold tracking-[0.12em] text-white backdrop-blur-md hover:bg-white/20">
-                      {place.tag}
-                    </Badge>
-                    <button
-                      type="button"
-                      onClick={() => toggleSaved(place.name)}
-                      aria-label={isSaved ? `Unsave ${place.name}` : `Save ${place.name}`}
-                      aria-pressed={isSaved}
-                      className={`absolute right-4 top-4 flex size-9 items-center justify-center rounded-full backdrop-blur-md transition duration-300 hover:scale-110 ${
-                        isSaved
-                          ? "bg-[#fff] text-[#e27383]"
-                          : "border border-white/30 bg-white/20 text-white hover:bg-white/35"
-                      }`}
-                    >
-                      <Heart size={16} fill={isSaved ? "currentColor" : "none"} />
-                    </button>
-                    <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white">
-                      <div>
-                        <p className="text-[10px] font-medium text-white/80">{place.country}</p>
-                        <Link
-                          href={`/locations/${destinationSlug(place.name)}`}
-                          className="mt-0.5 block text-[24px] font-semibold tracking-[-0.04em] transition-colors hover:text-[#dbe7d2]"
-                        >
-                          {place.name}
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                  <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
-                    <p className="text-[11px] leading-5 text-[#777a8f]">{place.description}</p>
-                    <Link
-                      href={`/plan?destination=${encodeURIComponent(place.name)}`}
-                      aria-label={`Plan a trip to ${place.name}`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#e9e6de] text-[#56745d] transition duration-300 hover:scale-110 hover:border-[#cbd9c7] hover:bg-[#f0f4eb]"
-                    >
-                      <ArrowUpRight size={15} />
-                    </Link>
-                  </CardContent>
-                </Card>
-                </StaggerItem>
-              );
-            })}
-          </StaggerContainer>
+          <FadeIn>
+            <MoodPlaces destination={destination} moods={preferences} />
+          </FadeIn>
         </section>
 
         <section

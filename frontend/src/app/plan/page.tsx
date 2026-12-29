@@ -27,9 +27,9 @@ async function PlanPageContent({
   const { destination } = await searchParams;
   return (
     <TravelMateDashboard
-      key={destination?.trim() || "Udaipur"}
+      key={destination?.trim() || "trip"}
       view="planner"
-      initialDestination={destination?.trim() || "Udaipur"}
+      initialDestination={destination?.trim() || ""}
     />
   );
 }

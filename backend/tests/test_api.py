@@ -55,10 +55,8 @@ def geo_settings(**overrides: str) -> Settings:
     return Settings(geoapify_api_key="geo-test-key", **overrides)
 
 
-def itinerary_payload(day_count: int) -> dict[str, Any]:
+def itinerary_draft_payload(day_count: int) -> dict[str, Any]:
     return {
-        "title": "A considered Udaipur escape",
-        "overview": "A balanced plan with time for the old city and lakeside walks.",
         "days": [
             {
                 "day": day,
@@ -69,26 +67,20 @@ def itinerary_payload(day_count: int) -> dict[str, Any]:
                         "time_of_day": "Morning",
                         "name": "Explore the old city",
                         "area": "Old City",
-                        "description": "Walk through the historic lanes at a relaxed pace.",
-                        "why_it_fits": "This leaves time to notice the city's character.",
                     },
                     {
                         "time_of_day": "Afternoon",
                         "name": "Take a lakeside break",
                         "area": "Lake Pichola",
-                        "description": "Spend a quiet part of the day near the water.",
-                        "why_it_fits": "It balances sightseeing with an unhurried pause.",
                     },
                 ],
             }
             for day in range(1, day_count + 1)
         ],
-        "budget_guidance": "Prioritize a central stay and confirm current costs before booking.",
         "practical_tips": [
             "Check attraction hours before setting out.",
             "Allow extra time for getting around the old city.",
         ],
-        "verification_note": "Confirm current hours, routes, and prices before travel.",
     }
 
 
@@ -475,6 +467,9 @@ def test_chat_uses_configured_qwen_model() -> None:
         assert body["model"] == "qwen2.5:3b"
         assert body["stream"] is False
         assert "properties" in body["format"]
+        assert body["format"]["properties"]["place_indices"]["items"]["enum"] == [
+            0
+        ]
         assert body["messages"][0]["role"] == "system"
         assert '"index": 0' in body["messages"][1]["content"]
         assert '"distance_meters": 420' in body["messages"][1]["content"]
@@ -498,14 +493,16 @@ def test_chat_uses_configured_qwen_model() -> None:
         response = client.post(
             "/api/chat",
             json={
-                "message": "Is a menu available?",
+                "message": "Suggest a hotel",
                 "destination": "Udaipur",
                 "context": [
                     {
                         "name": "Example Hotel",
+                        "category": "hotel",
                         "rating": 4.5,
                         "distance_meters": 420,
                         "opening_hours": "Listed hours",
+                        "types": ["accommodation.hotel"],
                     }
                 ],
             },
@@ -517,7 +514,7 @@ def test_chat_uses_configured_qwen_model() -> None:
             "These nearby listings best match the type of place you asked for. "
             "The listing data doesn't confirm atmosphere, current opening status, "
             "menus, or prices:\n"
-            "- Example Hotel — nearby place; about 420 m away; listed rating 4.5; "
+            "- Example Hotel — hotel; about 420 m away; listed rating 4.5; "
             "listed hours: Listed hours (confirm before visiting)."
         ),
         "model": "qwen2.5:3b",
@@ -528,6 +525,7 @@ def test_chat_returns_general_guidance_as_unverified() -> None:
     async def ollama_handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         assert "format" in body
+        assert body["format"]["properties"]["place_indices"]["maxItems"] == 0
         return httpx.Response(
             200,
             json={
@@ -561,6 +559,74 @@ def test_chat_returns_general_guidance_as_unverified() -> None:
     )
 
 
+def test_chat_only_receives_listings_matching_the_question() -> None:
+    async def ollama_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        candidate_json = body["messages"][1]["content"]
+        assert "City Palace" in candidate_json
+        assert "Example Hotel" not in candidate_json
+        assert body["format"]["properties"]["place_indices"]["items"]["enum"] == [
+            0
+        ]
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "mode": "local_listings",
+                            "place_indices": [0],
+                            "general_advice": "",
+                        }
+                    )
+                }
+            },
+        )
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "What attractions should I visit?",
+                "destination": "Udaipur",
+                "context": [
+                    {
+                        "name": "Example Hotel",
+                        "category": "hotel",
+                        "types": ["accommodation.hotel"],
+                    },
+                    {
+                        "name": "City Palace",
+                        "category": "rest stop",
+                        "types": ["tourism.attraction"],
+                    },
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    assert "City Palace" in response.json()["reply"]
+    assert "Example Hotel" not in response.json()["reply"]
+
+
+def test_chat_handles_a_place_question_without_matching_listings() -> None:
+    async def ollama_handler(_request: httpx.Request) -> httpx.Response:
+        raise AssertionError("Ollama should not rank an empty candidate list.")
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "Suggest a few peaceful activities in Udaipur",
+                "destination": "Udaipur",
+                "context": [],
+            },
+        )
+
+    assert response.status_code == 200
+    assert "matching quiet or nature-based activity" in response.json()["reply"]
+
+
 def test_chat_rejects_unknown_place_indices() -> None:
     async def ollama_handler(_request: httpx.Request) -> httpx.Response:
         del _request
@@ -585,7 +651,13 @@ def test_chat_rejects_unknown_place_indices() -> None:
             json={
                 "message": "Suggest a hotel",
                 "destination": "Udaipur",
-                "context": [{"name": "Example Hotel"}],
+                "context": [
+                    {
+                        "name": "Example Hotel",
+                        "category": "hotel",
+                        "types": ["accommodation.hotel"],
+                    }
+                ],
             },
         )
 
@@ -623,7 +695,13 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
         body = json.loads(request.content)
         assert body["model"] == "qwen2.5:3b"
         assert body["stream"] is False
-        assert "properties" in body["format"]
+        assert set(body["format"]["properties"]) == {"days", "practical_tips"}
+        assert body["format"]["properties"]["days"]["minItems"] == 3
+        assert body["format"]["properties"]["days"]["maxItems"] == 3
+        day_schema = body["format"]["$defs"]["ItineraryDayDraft"]["properties"]
+        assert day_schema["activities"]["minItems"] == 2
+        assert day_schema["activities"]["maxItems"] == 2
+        assert body["options"]["num_predict"] >= 3 * 200
         details = json.loads(body["messages"][1]["content"])
         assert details == {
             "origin": "New Delhi",
@@ -634,12 +712,19 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
             "start_date": "2027-01-18",
             "preferences": ["Culture", "Foodie"],
         }
-        itinerary = itinerary_payload(3)
-        itinerary["title"] = "2-Day Trip Plan from New Delhi to Udaipur"
-        itinerary["overview"] = "This 2-day trip plan explores Udaipur."
+        itinerary = itinerary_draft_payload(3)
         return httpx.Response(
             200,
-            json={"message": {"content": json.dumps(itinerary)}},
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "days": itinerary["days"],
+                            "practical_tips": itinerary["practical_tips"],
+                        }
+                    )
+                }
+            },
         )
 
     with api_client(Settings(ollama_model="qwen2.5:3b"), ollama_handler) as client:
@@ -665,6 +750,9 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
     )
     assert [day["day"] for day in result["itinerary"]["days"]] == [1, 2, 3]
     assert len(result["itinerary"]["days"][0]["activities"]) == 2
+    activity = result["itinerary"]["days"][0]["activities"][0]
+    assert "flexible pace" in activity["description"]
+    assert "Culture, Foodie" in activity["why_it_fits"]
     assert "₹35,000" in result["itinerary"]["budget_guidance"]
     assert "Intercity travel is not scheduled" in result["itinerary"]["verification_note"]
 
@@ -672,9 +760,19 @@ def test_trip_plan_uses_configured_model_and_returns_complete_itinerary() -> Non
 def test_trip_plan_rejects_incomplete_itinerary() -> None:
     async def ollama_handler(_request: httpx.Request) -> httpx.Response:
         del _request
+        itinerary = itinerary_draft_payload(2)
         return httpx.Response(
             200,
-            json={"message": {"content": json.dumps(itinerary_payload(2))}},
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "days": itinerary["days"],
+                            "practical_tips": itinerary["practical_tips"],
+                        }
+                    )
+                }
+            },
         )
 
     with api_client(Settings(), ollama_handler) as client:

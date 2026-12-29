@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -120,8 +120,12 @@ export function LocationExplorer({
   const [placesError, setPlacesError] = useState<string | null>(null);
   const [placesLoading, setPlacesLoading] = useState(true);
   const [radiusKm, setRadiusKm] = useState(10);
-  const [indiaQuery, setIndiaQuery] = useState("Taj Mahal");
-  const [submittedIndiaQuery, setSubmittedIndiaQuery] = useState("Taj Mahal");
+  const [indiaQuery, setIndiaQuery] = useState(
+    searchQuery?.trim() || location.destination.name,
+  );
+  const [submittedIndiaQuery, setSubmittedIndiaQuery] = useState(
+    searchQuery?.trim() || location.destination.name,
+  );
   const [showLesserKnown, setShowLesserKnown] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
   const [chatError, setChatError] = useState<string | null>(null);
@@ -282,6 +286,21 @@ export function LocationExplorer({
       ? placeResults.lesser_known_places
       : placeResults.india_discovery
     : [];
+  const mapPlaces = useMemo(
+    () =>
+      placeResults
+        ? [
+            ...placeResults.nearby.transport,
+            ...placeResults.nearby.rest_stops,
+            ...placeResults.nearby.hotels,
+          ].map((place) => ({
+            name: place.name,
+            category: place.types[0],
+            location: place.location,
+          }))
+        : [],
+    [placeResults],
+  );
 
   return (
     <main className="ambient-background min-h-screen">
@@ -316,6 +335,7 @@ export function LocationExplorer({
             placeName={destination.name}
             query={mapQuery}
             center={placeResults?.destination.location}
+            places={mapPlaces}
           />
           <section className="rounded-[22px] border border-[#e9eaf2] bg-white/90 p-5 shadow-[0_14px_40px_rgba(40,42,78,0.05)] sm:p-6">
             <div className="flex items-start justify-between gap-3">
