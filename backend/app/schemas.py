@@ -34,6 +34,7 @@ class Place(BaseModel):
     distance_meters: int | None = None
     editorial_summary: str | None = None
     opening_hours: str | None = None
+    dining_features: list[str] = Field(default_factory=list)
     reviews: list[PlaceReview] = Field(default_factory=list)
 
 
@@ -41,6 +42,13 @@ class DestinationCenter(BaseModel):
     name: str
     address: str | None = None
     location: Coordinates
+    country_code: str | None = Field(default=None, exclude=True)
+
+
+class TripRouteResponse(BaseModel):
+    origin: DestinationCenter
+    destination: DestinationCenter
+    geometry: list[list[Coordinates]]
 
 
 class NearbyPlaces(BaseModel):
@@ -53,6 +61,7 @@ class PlaceSearchResponse(BaseModel):
     destination: DestinationCenter
     radius_km: float
     nearby: NearbyPlaces
+    restaurant_data_note: str | None = None
     india_discovery: list[Place] = Field(default_factory=list)
     lesser_known_places: list[Place] = Field(default_factory=list)
     lesser_known_rule: str

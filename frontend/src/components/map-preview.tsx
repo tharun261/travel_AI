@@ -8,6 +8,7 @@ type Coordinates = { latitude: number; longitude: number };
 type MapPlace = {
   name: string;
   category?: string;
+  kind?: "hotel" | "restaurant";
   location: Coordinates | null;
 };
 const EMPTY_MAP_PLACES: MapPlace[] = [];
@@ -17,6 +18,8 @@ type MapPreviewProps = {
   query: string;
   center?: Coordinates;
   places?: MapPlace[];
+  route?: Coordinates[][];
+  routeStartName?: string;
   heightClassName?: string;
 };
 
@@ -25,6 +28,8 @@ export function MapPreview({
   query,
   center,
   places = EMPTY_MAP_PLACES,
+  route,
+  routeStartName,
   heightClassName = "h-[300px]",
 }: MapPreviewProps) {
   const [mapError, setMapError] = useState<{
@@ -42,6 +47,7 @@ export function MapPreview({
   const resolvedCenter =
     center ??
     (geocodedLocation?.query === query ? geocodedLocation.center : undefined);
+  const hasRoute = Boolean(route?.some((line) => line.length > 1));
   const currentMapError =
     mapError?.query === query ? mapError.message : null;
   const isLocating =
@@ -126,6 +132,8 @@ export function MapPreview({
     ) {
       return;
     }
+    const routeLines = route?.filter((line) => line.length > 1) ?? [];
+    const hasRoute = routeLines.length > 0;
     let cancelled = false;
 
     void import("leaflet")
@@ -161,32 +169,123 @@ export function MapPreview({
           leafletMarker.current = L.marker(point, {
             title: placeName,
             alt: placeName,
-            icon: L.divIcon({
-              className: "travelmate-map-marker",
-              html: "<span></span>",
-              iconSize: [26, 26],
-              iconAnchor: [13, 13],
-            }),
+            icon: hasRoute
+              ? L.divIcon({
+                  className: "travelmate-route-marker end",
+                  html: "<span>B</span>",
+                  iconSize: [28, 28],
+                  iconAnchor: [14, 14],
+                })
+              : L.divIcon({
+                  className: "travelmate-map-marker",
+                  html: "<span></span>",
+                  iconSize: [26, 26],
+                  iconAnchor: [13, 13],
+                }),
           }).addTo(leafletMap.current);
+          if (hasRoute) {
+            const destinationPopup = document.createElement("div");
+            destinationPopup.textContent = `Destination: ${placeName}`;
+            leafletMarker.current.bindPopup(destinationPopup);
+          }
         } else {
-          leafletMap.current.setView(point, 14);
           leafletMarker.current?.setLatLng(point);
           window.setTimeout(() => leafletMap.current?.invalidateSize(), 0);
+        }
+
+        const bounds = L.latLngBounds([
+          point,
+          ...places
+            .filter(
+              (place): place is MapPlace & { location: Coordinates } =>
+                place.location !== null,
+            )
+            .map(
+              (place): [number, number] => [
+                place.location.latitude,
+                place.location.longitude,
+              ],
+            ),
+          ...routeLines.flatMap((line) =>
+            line.map(
+              (routePoint): [number, number] => [
+                routePoint.latitude,
+                routePoint.longitude,
+              ],
+            ),
+          ),
+        ]);
+        if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+          leafletMap.current.setView(point, 14);
+        } else {
+          leafletMap.current.fitBounds(bounds, {
+            padding: [30, 30],
+            maxZoom: 14,
+          });
+        }
+
+        if (hasRoute) {
+          L.polyline(
+            routeLines.map((line) =>
+              line.map(
+                (routePoint): [number, number] => [
+                  routePoint.latitude,
+                  routePoint.longitude,
+                ],
+              ),
+            ),
+            {
+              color: "#2b7190",
+              weight: 5,
+              opacity: 0.85,
+              lineCap: "round",
+              lineJoin: "round",
+            },
+          ).addTo(leafletMap.current);
+          const firstRoutePoint = routeLines[0][0];
+          const startMarker = L.marker(
+            [firstRoutePoint.latitude, firstRoutePoint.longitude],
+            {
+              title: routeStartName || "Trip origin",
+              alt: routeStartName || "Trip origin",
+              icon: L.divIcon({
+                className: "travelmate-route-marker start",
+                html: "<span>A</span>",
+                iconSize: [28, 28],
+                iconAnchor: [14, 14],
+              }),
+            },
+          ).addTo(leafletMap.current);
+          const startPopup = document.createElement("div");
+          startPopup.textContent = `Start: ${routeStartName || "Trip origin"}`;
+          startMarker.bindPopup(startPopup);
         }
 
         const markers = L.layerGroup().addTo(leafletMap.current);
         places.forEach((place) => {
           if (!place.location) return;
-          const marker = L.circleMarker(
-            [place.location.latitude, place.location.longitude],
-            {
-              color: "#ffffff",
-              fillColor: "#6b60df",
-              fillOpacity: 1,
-              radius: 7,
-              weight: 2,
-            },
-          ).addTo(markers);
+          const point: [number, number] = [
+            place.location.latitude,
+            place.location.longitude,
+          ];
+          const marker = place.kind
+            ? L.marker(point, {
+                title: place.name,
+                alt: place.name,
+                icon: L.divIcon({
+                  className: `travelmate-place-marker ${place.kind}`,
+                  html: `<span>${place.kind === "hotel" ? "H" : "R"}</span>`,
+                  iconSize: [28, 28],
+                  iconAnchor: [14, 14],
+                }),
+              }).addTo(markers)
+            : L.circleMarker(point, {
+                color: "#ffffff",
+                fillColor: "#6b60df",
+                fillOpacity: 1,
+                radius: 7,
+                weight: 2,
+              }).addTo(markers);
           const popup = document.createElement("div");
           const name = document.createElement("strong");
           name.textContent = place.name;
@@ -215,7 +314,16 @@ export function MapPreview({
       leafletMap.current = null;
       leafletMarker.current = null;
     };
-  }, [geoapifyKey, placeName, places, query, resolvedCenter]);
+  }, [
+    geoapifyKey,
+    hasRoute,
+    placeName,
+    places,
+    query,
+    resolvedCenter,
+    route,
+    routeStartName,
+  ]);
 
   useEffect(
     () => () => {
@@ -254,6 +362,22 @@ export function MapPreview({
             className="absolute inset-0"
             aria-label={`Geoapify map of ${placeName}`}
           />
+          {(places.some((place) => place.kind) || hasRoute) && (
+            <div className="absolute left-3 top-3 z-[1000] flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-white/95 px-3 py-2 text-[10px] font-semibold text-[#4c554d] shadow">
+              {hasRoute && (
+                <span className="inline-flex items-center gap-1">
+                  <i className="w-4 border-t-2 border-[#2b7190]" />
+                  Driving route: A to B
+                </span>
+              )}
+              {places.some((place) => place.kind) && (
+                <>
+                  <span><b className="mr-1 text-[#d7763b]">H</b> Hotels</span>
+                  <span><b className="mr-1 text-[#6b60df]">R</b> Restaurants</span>
+                </>
+              )}
+            </div>
+          )}
           {currentMapError && (
             <p role="alert" className="absolute inset-x-4 bottom-4 mx-auto w-fit rounded-xl bg-white/95 px-4 py-2.5 text-center text-[10px] text-[#8b5050] shadow-md">
               {currentMapError}

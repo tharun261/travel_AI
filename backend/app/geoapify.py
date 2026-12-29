@@ -13,10 +13,12 @@ from app.schemas import (
     NearbyPlaces,
     Place,
     PlaceDetails,
+    TripRouteResponse,
 )
 
 
 GEOAPIFY_ROOT = "https://api.geoapify.com"
+MAX_ROUTE_POINTS_PER_LINE = 2_000
 NEARBY_CATEGORIES = {
     "transport": ["public_transport", "railway", "airport"],
     "rest_stops": [
@@ -69,11 +71,32 @@ class GeoapifyPlacesService:
             )
             for category, categories in NEARBY_CATEGORIES.items()
         }
+        if self.settings.google_maps_api_key.strip():
+            nearby_coroutines["google_restaurants"] = (
+                self._search_google_restaurants(
+                    center.location,
+                    radius_km * 1000,
+                )
+            )
         if include_india_discovery:
             nearby_coroutines["india_discovery"] = self._search_india(india_query)
 
         results = await asyncio.gather(*nearby_coroutines.values())
         grouped = dict(zip(nearby_coroutines, results, strict=True))
+        if self.settings.google_maps_api_key.strip():
+            google_restaurants, restaurant_data_note = grouped.pop(
+                "google_restaurants"
+            )
+            grouped["rest_stops"] = _merge_restaurant_results(
+                google_restaurants,
+                grouped["rest_stops"],
+            )
+        else:
+            restaurant_data_note = (
+                "Restaurant ratings, price levels, opening hours, and service "
+                "features require GOOGLE_MAPS_API_KEY. Current listings use "
+                "Geoapify data."
+            )
         nearby = NearbyPlaces(
             transport=grouped["transport"],
             rest_stops=grouped["rest_stops"],
@@ -85,6 +108,7 @@ class GeoapifyPlacesService:
             "destination": center,
             "radius_km": radius_km,
             "nearby": nearby,
+            "restaurant_data_note": restaurant_data_note,
             "india_discovery": india_places,
             "lesser_known_places": [],
             "lesser_known_rule": (
@@ -92,6 +116,26 @@ class GeoapifyPlacesService:
                 "places using the previous rating/review heuristic."
             ),
         }
+
+    async def _search_google_restaurants(
+        self,
+        center: Coordinates,
+        radius_meters: float,
+    ) -> tuple[list[Place], str | None]:
+        try:
+            restaurants = await GooglePlacesService(
+                self.client,
+                self.settings,
+            ).search_restaurants(center, radius_meters)
+        except GooglePlacesError as error:
+            return [], (
+                f"Google Places restaurant enrichment failed: {error} "
+                "Geoapify listings are shown without Google ratings or details."
+            )
+        return restaurants, (
+            "Restaurant ratings, prices, hours, and features are from Google "
+            "Places when available. Confirm details with the venue."
+        )
 
     async def recommend_for_moods(
         self,
@@ -121,6 +165,115 @@ class GeoapifyPlacesService:
             "radius_km": radius_km,
             "mood_places": mood_places,
         }
+
+    async def driving_route(
+        self,
+        origin: str,
+        destination: str,
+    ) -> TripRouteResponse:
+        origin_center, destination_center = await asyncio.gather(
+            self._find_destination_center(origin),
+            self._find_destination_center(destination),
+        )
+        destination_country = (
+            destination_center.address.rsplit(",", 1)[-1].strip()
+            if destination_center.address
+            else ""
+        )
+        if (
+            destination_center.country_code
+            and destination_country
+            and destination_country.casefold() in origin.casefold()
+            and origin_center.country_code != destination_center.country_code
+        ):
+            origin_center = await self._find_destination_center(
+                origin,
+                country_code_filter=destination_center.country_code,
+            )
+        response = await self._get(
+            f"{GEOAPIFY_ROOT}/v1/routing",
+            params={
+                "waypoints": (
+                    f"{origin_center.location.latitude},"
+                    f"{origin_center.location.longitude}|"
+                    f"{destination_center.location.latitude},"
+                    f"{destination_center.location.longitude}"
+                ),
+                "mode": "drive",
+                "apiKey": self.settings.geoapify_api_key,
+            },
+        )
+        payload = self._parse_response(response, "Geoapify driving route")
+        features = payload.get("features")
+        if not isinstance(features, list) or not features:
+            raise GeoapifyError(
+                f"Geoapify did not find a driving route from '{origin}' "
+                f"to '{destination}'.",
+                404,
+            )
+
+        feature = features[0]
+        geometry = feature.get("geometry") if isinstance(feature, dict) else None
+        if not isinstance(geometry, dict):
+            raise GeoapifyError(
+                "Geoapify returned an invalid driving route.", 502
+            )
+        coordinates = geometry.get("coordinates")
+        if geometry.get("type") == "LineString":
+            raw_lines = [coordinates]
+        elif geometry.get("type") == "MultiLineString":
+            raw_lines = coordinates
+        else:
+            raw_lines = None
+        if not isinstance(raw_lines, list):
+            raise GeoapifyError(
+                "Geoapify returned an invalid driving route.", 502
+            )
+
+        route_lines: list[list[Coordinates]] = []
+        for raw_line in raw_lines:
+            if not isinstance(raw_line, list) or len(raw_line) < 2:
+                continue
+            if len(raw_line) > MAX_ROUTE_POINTS_PER_LINE:
+                last_index = len(raw_line) - 1
+                raw_line = [
+                    raw_line[
+                        round(
+                            index
+                            * last_index
+                            / (MAX_ROUTE_POINTS_PER_LINE - 1)
+                        )
+                    ]
+                    for index in range(MAX_ROUTE_POINTS_PER_LINE)
+                ]
+            line: list[Coordinates] = []
+            for point in raw_line:
+                if (
+                    not isinstance(point, list)
+                    or len(point) < 2
+                    or not isinstance(point[0], (int, float))
+                    or not isinstance(point[1], (int, float))
+                    or not math.isfinite(point[0])
+                    or not math.isfinite(point[1])
+                ):
+                    raise GeoapifyError(
+                        "Geoapify returned an invalid driving route.", 502
+                    )
+                longitude, latitude = point[:2]
+                line.append(
+                    Coordinates(latitude=latitude, longitude=longitude)
+                )
+            route_lines.append(line)
+        if not route_lines:
+            raise GeoapifyError(
+                "Geoapify returned an empty driving route.", 502
+            )
+
+        return TripRouteResponse(
+            origin=origin_center,
+            destination=destination_center,
+            geometry=route_lines,
+        )
 
     async def get_details(self, place_id: str) -> PlaceDetails:
         self._require_api_key()
@@ -167,16 +320,23 @@ class GeoapifyPlacesService:
         details.reviews = google_details.reviews
         return details
 
-    async def _find_destination_center(self, destination: str) -> DestinationCenter:
+    async def _find_destination_center(
+        self,
+        destination: str,
+        country_code_filter: str | None = None,
+    ) -> DestinationCenter:
         self._require_api_key()
+        params: dict[str, str | int] = {
+            "text": destination,
+            "format": "json",
+            "limit": 1,
+            "apiKey": self.settings.geoapify_api_key,
+        }
+        if country_code_filter:
+            params["filter"] = f"countrycode:{country_code_filter}"
         response = await self._get(
             f"{GEOAPIFY_ROOT}/v1/geocode/search",
-            params={
-                "text": destination,
-                "format": "json",
-                "limit": 1,
-                "apiKey": self.settings.geoapify_api_key,
-            },
+            params=params,
         )
         payload = self._parse_response(response, "Geoapify destination lookup")
         results = payload.get("results", [])
@@ -198,6 +358,11 @@ class GeoapifyPlacesService:
             name=result.get("name") or destination,
             address=result.get("formatted"),
             location=Coordinates(latitude=latitude, longitude=longitude),
+            country_code=(
+                result.get("country_code")
+                if isinstance(result.get("country_code"), str)
+                else None
+            ),
         )
 
     async def _search_nearby(
@@ -410,6 +575,24 @@ def _has_display_name(feature: dict[str, Any]) -> bool:
             properties.get("address_line2"),
         )
     )
+
+
+def _merge_restaurant_results(
+    google_places: list[Place],
+    geoapify_places: list[Place],
+) -> list[Place]:
+    merged = list(google_places)
+    google_names = {_normalized_place_name(place.name) for place in google_places}
+    merged.extend(
+        place
+        for place in geoapify_places
+        if _normalized_place_name(place.name) not in google_names
+    )
+    return merged
+
+
+def _normalized_place_name(name: str) -> str:
+    return "".join(character for character in name.casefold() if character.isalnum())
 
 
 def _place_from_geocoding_result(result: dict[str, Any]) -> Place | None:

@@ -14,6 +14,7 @@ export type PlaceSummary = {
   distance_meters: number | null;
   editorial_summary: string | null;
   opening_hours: string | null;
+  dining_features?: string[] | null;
 };
 
 export type PlaceDetails = PlaceSummary & {
@@ -40,6 +41,7 @@ export type PlaceSearchResponse = {
     rest_stops: PlaceSummary[];
     hotels: PlaceSummary[];
   };
+  restaurant_data_note: string | null;
   india_discovery: PlaceSummary[];
   lesser_known_places: PlaceSummary[];
   lesser_known_rule: string;
@@ -93,6 +95,12 @@ export type GeneratedItinerary = {
 export type TripPlanResponse = {
   itinerary: GeneratedItinerary;
   model: string;
+};
+
+export type TripRouteResponse = {
+  origin: PlaceSearchResponse["destination"];
+  destination: PlaceSearchResponse["destination"];
+  geometry: Array<Array<{ latitude: number; longitude: number }>>;
 };
 
 const backendUrl = (

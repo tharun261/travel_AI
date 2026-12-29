@@ -16,6 +16,7 @@ from app.schemas import (
     PlaceSearchResponse,
     TripPlanRequest,
     TripPlanResponse,
+    TripRouteResponse,
 )
 
 
@@ -138,6 +139,29 @@ def create_app(
                 request.app.state.http_client,
                 request.app.state.settings,
             ).get_details(place_id)
+        except GeoapifyError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=str(error)
+            ) from error
+
+    @application.get(
+        "/api/trips/route", response_model=TripRouteResponse
+    )
+    async def trip_route(
+        request: Request,
+        origin: str = Query(min_length=2, max_length=160),
+        destination: str = Query(min_length=2, max_length=160),
+    ) -> TripRouteResponse:
+        if not origin.strip() or not destination.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="Origin and destination cannot be blank.",
+            )
+        try:
+            return await GeoapifyPlacesService(
+                request.app.state.http_client,
+                request.app.state.settings,
+            ).driving_route(origin=origin, destination=destination)
         except GeoapifyError as error:
             raise HTTPException(
                 status_code=error.status_code, detail=str(error)

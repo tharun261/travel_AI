@@ -33,6 +33,20 @@ PLACE_FIELD_MASK = ",".join(
         "places.types",
     ]
 )
+RESTAURANT_FIELD_MASK = ",".join(
+    [
+        PLACE_FIELD_MASK,
+        "places.regularOpeningHours.weekdayDescriptions",
+        "places.servesBreakfast",
+        "places.servesLunch",
+        "places.servesDinner",
+        "places.servesVegetarianFood",
+        "places.dineIn",
+        "places.takeout",
+        "places.delivery",
+        "places.outdoorSeating",
+    ]
+)
 DETAIL_FIELD_MASK = ",".join(
     [
         "id",
@@ -128,6 +142,18 @@ class GooglePlacesService:
         payload = self._parse_response(response, "Google Place details")
         return self._place_from_record(payload, details=True)
 
+    async def search_restaurants(
+        self,
+        center: Coordinates,
+        radius_meters: float,
+    ) -> list[Place]:
+        return await self._search_nearby(
+            included_types=["restaurant", "cafe"],
+            center=center,
+            radius_meters=radius_meters,
+            field_mask=RESTAURANT_FIELD_MASK,
+        )
+
     async def get_details_by_text(
         self,
         name: str,
@@ -194,10 +220,11 @@ class GooglePlacesService:
         included_types: list[str],
         center: Coordinates,
         radius_meters: float,
+        field_mask: str = PLACE_FIELD_MASK,
     ) -> list[Place]:
         response = await self._post(
             f"{PLACES_API_ROOT}/places:searchNearby",
-            headers=self._headers(PLACE_FIELD_MASK),
+            headers=self._headers(field_mask),
             json={
                 "includedTypes": included_types,
                 "maxResultCount": 10,
@@ -270,6 +297,27 @@ class GooglePlacesService:
             )
             for review in record.get("reviews", [])
         ]
+        regular_hours = record.get("regularOpeningHours") or {}
+        weekday_descriptions = regular_hours.get("weekdayDescriptions", [])
+        opening_hours = (
+            "\n".join(
+                description
+                for description in weekday_descriptions
+                if isinstance(description, str) and description.strip()
+            )
+            if isinstance(weekday_descriptions, list)
+            else None
+        )
+        dining_feature_fields = (
+            ("servesVegetarianFood", "Vegetarian options"),
+            ("servesBreakfast", "Breakfast"),
+            ("servesLunch", "Lunch"),
+            ("servesDinner", "Dinner"),
+            ("dineIn", "Dine-in"),
+            ("takeout", "Takeaway"),
+            ("delivery", "Delivery"),
+            ("outdoorSeating", "Outdoor seating"),
+        )
         values: dict[str, Any] = {
             "place_id": record.get("id", ""),
             "name": record.get("displayName", {}).get("text", "Unnamed place"),
@@ -283,6 +331,12 @@ class GooglePlacesService:
             "location": location,
             "types": record.get("types", []),
             "editorial_summary": record.get("editorialSummary", {}).get("text"),
+            "opening_hours": opening_hours,
+            "dining_features": [
+                label
+                for field, label in dining_feature_fields
+                if record.get(field) is True
+            ],
             "reviews": reviews,
         }
         if center and location:

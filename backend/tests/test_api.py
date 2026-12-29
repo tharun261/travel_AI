@@ -186,9 +186,126 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
     assert payload["nearby"]["rest_stops"][0]["map_uri"].startswith(
         "https://www.openstreetmap.org/"
     )
+    assert "GOOGLE_MAPS_API_KEY" in payload["restaurant_data_note"]
     assert payload["india_discovery"][0]["name"] == "Taj Mahal"
     assert payload["lesser_known_places"] == []
     assert "does not provide review counts" in payload["lesser_known_rule"]
+
+
+def test_places_search_enriches_and_deduplicates_restaurants_with_google() -> None:
+    async def hybrid_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.geoapify.com":
+            if request.url.path == "/v1/geocode/search":
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "name": "Udaipur",
+                                "formatted": "Udaipur, Rajasthan, India",
+                                "lat": 24.5854,
+                                "lon": 73.7125,
+                            }
+                        ]
+                    },
+                )
+            categories = request.url.params["categories"]
+            if "catering.cafe" in categories:
+                feature = geoapify_feature(
+                    "geo-lake-cafe",
+                    "Lake Cafe",
+                    categories=["catering.cafe"],
+                    latitude=24.586,
+                    longitude=73.713,
+                )
+            elif "accommodation.hotel" in categories:
+                feature = geoapify_feature(
+                    "geo-hotel",
+                    "Example Hotel",
+                    categories=["accommodation.hotel"],
+                )
+            else:
+                feature = geoapify_feature(
+                    "geo-bus-stop",
+                    "City Bus Stop",
+                    categories=["public_transport.station"],
+                )
+            return httpx.Response(200, json={"features": [feature]})
+
+        assert request.url.path.endswith("places:searchNearby")
+        assert request.headers["X-Goog-Api-Key"] == "google-test-key"
+        field_mask = request.headers["X-Goog-FieldMask"]
+        assert "places.rating" in field_mask
+        assert "places.userRatingCount" in field_mask
+        assert "places.regularOpeningHours.weekdayDescriptions" in field_mask
+        assert json.loads(request.content)["includedTypes"] == ["restaurant", "cafe"]
+        return httpx.Response(
+            200,
+            json={
+                "places": [
+                    {
+                        "id": "google-lake-cafe",
+                        "displayName": {"text": "Lake Cafe"},
+                        "formattedAddress": "Lake Road, Udaipur, India",
+                        "rating": 4.6,
+                        "userRatingCount": 230,
+                        "priceLevel": "PRICE_LEVEL_MODERATE",
+                        "googleMapsUri": "https://maps.google.com/?q=google-lake-cafe",
+                        "websiteUri": "https://example.com/cafe",
+                        "nationalPhoneNumber": "+91 1234567890",
+                        "location": {
+                            "latitude": 24.5861,
+                            "longitude": 73.7131,
+                        },
+                        "regularOpeningHours": {
+                            "weekdayDescriptions": [
+                                "Monday: 9:00 AM–8:00 PM",
+                                "Tuesday: 9:00 AM–8:00 PM",
+                            ]
+                        },
+                        "servesVegetarianFood": True,
+                        "servesDinner": True,
+                        "dineIn": True,
+                        "types": ["cafe", "restaurant", "food"],
+                    }
+                ]
+            },
+        )
+
+    with api_client(
+        geo_settings(google_maps_api_key="google-test-key"),
+        hybrid_handler,
+    ) as client:
+        response = client.get(
+            "/api/places/search",
+            params={
+                "destination": "Udaipur, India",
+                "include_india_discovery": "false",
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    restaurants = [
+        place
+        for place in payload["nearby"]["rest_stops"]
+        if "catering.cafe" in place["types"] or "cafe" in place["types"]
+    ]
+    assert len(restaurants) == 1
+    restaurant = restaurants[0]
+    assert restaurant["place_id"] == "google-lake-cafe"
+    assert restaurant["rating"] == 4.6
+    assert restaurant["user_rating_count"] == 230
+    assert restaurant["price_level"] == "PRICE_LEVEL_MODERATE"
+    assert restaurant["opening_hours"] == (
+        "Monday: 9:00 AM–8:00 PM\nTuesday: 9:00 AM–8:00 PM"
+    )
+    assert restaurant["dining_features"] == [
+        "Vegetarian options",
+        "Dinner",
+        "Dine-in",
+    ]
+    assert "from Google Places" in payload["restaurant_data_note"]
 
 
 def test_mood_recommendations_use_selected_geoapify_categories() -> None:
@@ -826,3 +943,135 @@ def test_trip_plan_validates_requested_duration() -> None:
         )
 
     assert response.status_code == 422
+
+
+def test_trip_route_returns_geoapify_driving_geometry() -> None:
+    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/geocode/search":
+            text = request.url.params["text"]
+            if text == "Delhi, India":
+                if request.url.params.get("filter") == "countrycode:in":
+                    name, latitude, longitude, country_code = (
+                        "Delhi",
+                        28.6,
+                        77.2,
+                        "in",
+                    )
+                else:
+                    name, latitude, longitude, country_code = (
+                        "Delhi",
+                        32.4576,
+                        -91.4932,
+                        "us",
+                    )
+            else:
+                name, latitude, longitude, country_code = (
+                    "Agra",
+                    27.17,
+                    78.04,
+                    "in",
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "name": name,
+                            "formatted": f"{name}, India",
+                            "lat": latitude,
+                            "lon": longitude,
+                            "country_code": country_code,
+                        }
+                    ]
+                },
+            )
+
+        assert request.url.path == "/v1/routing"
+        assert request.url.params["mode"] == "drive"
+        assert request.url.params["waypoints"] == "28.6,77.2|27.17,78.04"
+        return httpx.Response(
+            200,
+            json={
+                "features": [
+                    {
+                        "geometry": {
+                            "type": "MultiLineString",
+                            "coordinates": [
+                                [[77.2, 28.6], [77.5, 28.3]],
+                                [[77.5, 28.3], [78.04, 27.17]],
+                            ],
+                        }
+                    }
+                ]
+            },
+        )
+
+    with api_client(geo_settings(), geoapify_handler) as client:
+        response = client.get(
+            "/api/trips/route",
+            params={
+                "origin": "Delhi, India",
+                "destination": "Agra, India",
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["origin"]["name"] == "Delhi"
+    assert payload["destination"]["name"] == "Agra"
+    assert payload["geometry"] == [
+        [
+            {"latitude": 28.6, "longitude": 77.2},
+            {"latitude": 28.3, "longitude": 77.5},
+        ],
+        [
+            {"latitude": 28.3, "longitude": 77.5},
+            {"latitude": 27.17, "longitude": 78.04},
+        ],
+    ]
+
+
+def test_trip_route_limits_geometry_points_and_preserves_endpoints() -> None:
+    async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/geocode/search":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "name": request.url.params["text"],
+                            "formatted": f"{request.url.params['text']}, India",
+                            "lat": 24.0,
+                            "lon": 73.0,
+                        }
+                    ]
+                },
+            )
+
+        assert request.url.path == "/v1/routing"
+        points = [[73.0 + index / 2500, 24.0 + index / 2500] for index in range(2501)]
+        return httpx.Response(
+            200,
+            json={
+                "features": [
+                    {
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": points,
+                        }
+                    }
+                ]
+            },
+        )
+
+    with api_client(geo_settings(), geoapify_handler) as client:
+        response = client.get(
+            "/api/trips/route",
+            params={"origin": "Origin, India", "destination": "Destination, India"},
+        )
+
+    assert response.status_code == 200
+    points = response.json()["geometry"][0]
+    assert len(points) == 2_000
+    assert points[0] == {"latitude": 24.0, "longitude": 73.0}
+    assert points[-1] == {"latitude": 25.0, "longitude": 74.0}

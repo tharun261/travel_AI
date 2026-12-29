@@ -2,11 +2,324 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin, Trash2, Users } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  ExternalLink,
+  Hotel,
+  MapPin,
+  Phone,
+  Star,
+  Trash2,
+  Utensils,
+  Users,
+} from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { MapPreview } from "@/components/map-preview";
+import {
+  requestBackend,
+  type PlaceSearchResponse,
+  type PlaceSummary,
+  type TripRouteResponse,
+} from "@/lib/backend-api";
 import { readSavedTrips, removeSavedTrip, type SavedTrip } from "@/lib/trip-storage";
+
+function TripPlaceCard({
+  place,
+  icon: Icon,
+}: {
+  place: PlaceSummary;
+  icon: typeof Hotel;
+}) {
+  return (
+    <article className="rounded-xl border border-[#ecebe4] bg-white p-3.5">
+      <div className="flex items-start gap-2.5">
+        <span className="mt-0.5 text-[#65806a]">
+          <Icon size={15} />
+        </span>
+        <div className="min-w-0">
+          <h4 className="text-[11px] font-semibold text-[#3d463f]">
+            {place.name}
+          </h4>
+          <p className="mt-1 text-[10px] leading-4 text-[#777f76]">
+            {place.address || "Address unavailable"}
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#68736a]">
+            {place.rating == null ? (
+              <span>Rating unavailable</span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Star size={11} className="text-[#e5a938]" fill="currentColor" />
+                {place.rating.toFixed(1)}
+                {place.user_rating_count == null
+                  ? ""
+                  : ` · ${place.user_rating_count.toLocaleString()} ratings`}
+              </span>
+            )}
+            {place.price_level && (
+              <span>
+                Price: {place.price_level.replace(/^PRICE_LEVEL_/, "").replaceAll("_", " ").toLowerCase()}
+              </span>
+            )}
+            {place.distance_meters != null && (
+              <span>
+                {place.distance_meters < 1000
+                  ? `${place.distance_meters} m away`
+                  : `${(place.distance_meters / 1000).toFixed(1)} km away`}
+              </span>
+            )}
+          </div>
+          {place.editorial_summary && (
+            <p className="mt-2 text-[10px] leading-4 text-[#777f76]">
+              {place.editorial_summary}
+            </p>
+          )}
+          {(place.dining_features?.length ?? 0) > 0 && (
+            <p className="mt-1.5 text-[10px] leading-4 text-[#68736a]">
+              {place.dining_features?.join(" · ")}
+            </p>
+          )}
+          {place.opening_hours && (
+            <details className="mt-2 text-[10px] text-[#68736a]">
+              <summary className="cursor-pointer font-semibold">
+                Listed opening hours
+              </summary>
+              <p className="mt-1 whitespace-pre-line leading-4">
+                {place.opening_hours}
+              </p>
+            </details>
+          )}
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+            {place.national_phone_number && (
+              <a
+                href={`tel:${place.national_phone_number}`}
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#557460] hover:underline"
+              >
+                <Phone size={10} /> Call
+              </a>
+            )}
+            {(place.google_maps_uri || place.map_uri) && (
+              <a
+                href={place.google_maps_uri || place.map_uri || undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#557460] hover:underline"
+              >
+                Map <ExternalLink size={10} />
+              </a>
+            )}
+            {place.website_uri && (
+              <a
+                href={place.website_uri}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#557460] hover:underline"
+              >
+                Website <ExternalLink size={10} />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function SavedTripNearby({
+  origin,
+  destination,
+}: {
+  origin: string;
+  destination: string;
+}) {
+  const [results, setResults] = useState<PlaceSearchResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [route, setRoute] = useState<TripRouteResponse | null>(null);
+  const [routeLoading, setRouteLoading] = useState(true);
+  const [routeError, setRouteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      destination,
+      radius_km: "10",
+      include_india_discovery: "false",
+    });
+    const routeParams = new URLSearchParams({ origin, destination });
+
+    async function loadNearbyPlaces() {
+      setLoading(true);
+      setError(null);
+      try {
+        const nearby = await requestBackend<PlaceSearchResponse>(
+          `/api/places/search?${params.toString()}`,
+          { signal: controller.signal },
+        );
+        if (!controller.signal.aborted) setResults(nearby);
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load nearby places.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    async function loadDrivingRoute() {
+      setRouteLoading(true);
+      setRouteError(null);
+      setRoute(null);
+      try {
+        const drivingRoute = await requestBackend<TripRouteResponse>(
+          `/api/trips/route?${routeParams.toString()}`,
+          { signal: controller.signal },
+        );
+        if (!controller.signal.aborted) setRoute(drivingRoute);
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setRouteError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load the driving route.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setRouteLoading(false);
+      }
+    }
+
+    void loadNearbyPlaces();
+    void loadDrivingRoute();
+    return () => controller.abort();
+  }, [destination, origin]);
+
+  const restaurants =
+    results?.nearby.rest_stops.filter((place) =>
+      place.types.some(
+        (type) =>
+          type.startsWith("catering.") ||
+          ["restaurant", "cafe", "meal_takeaway", "meal_delivery"].includes(type),
+      ),
+    ) ?? [];
+  const hotels = results?.nearby.hotels ?? [];
+  const mapPlaces = [
+    ...restaurants.map((place) => ({
+      name: place.name,
+      category:
+        place.types.find((type) => type.startsWith("catering.")) ??
+        "Restaurant or cafe",
+      kind: "restaurant" as const,
+      location: place.location,
+    })),
+    ...hotels.map((place) => ({
+      name: place.name,
+      category: "Hotel",
+      kind: "hotel" as const,
+      location: place.location,
+    })),
+  ];
+
+  return (
+    <section className="mt-5 border-t border-[#ecebe4] pt-5">
+      <div className="mb-3">
+        <p className="section-eyebrow">EXPLORE THIS DESTINATION</p>
+        <h3 className="mt-1 text-[14px] font-semibold text-[#303b32]">
+          Driving route, restaurants & nearby hotels
+        </h3>
+      </div>
+      {loading ? (
+        <p className="rounded-xl bg-[#fafaf7] px-4 py-3 text-[11px] text-[#777f76]">
+          Finding nearby places…
+        </p>
+      ) : error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-[#ecd8d2] bg-[#fff9f6] px-4 py-3 text-[11px] text-[#9a5147]"
+        >
+          {error}
+        </p>
+      ) : results ? (
+        <>
+          <MapPreview
+            placeName={destination}
+            query={destination}
+            center={results.destination.location}
+            places={mapPlaces}
+            route={route?.geometry}
+            routeStartName={route?.origin.name}
+            heightClassName="h-[300px]"
+          />
+          {routeLoading ? (
+            <p className="mt-2 text-[10px] text-[#777f76]">
+              Loading the driving route from {origin}…
+            </p>
+          ) : routeError ? (
+            <p
+              role="alert"
+              className="mt-2 text-[10px] text-[#9a5147]"
+            >
+              Driving route unavailable: {routeError}
+            </p>
+          ) : null}
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <section aria-label={`Restaurants near ${destination}`}>
+              <h4 className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3d463f]">
+                <Utensils size={13} /> Restaurants & cafes
+              </h4>
+              {restaurants.length ? (
+                <div className="space-y-2">
+                  {restaurants.slice(0, 6).map((place) => (
+                    <TripPlaceCard
+                      key={place.place_id}
+                      place={place}
+                      icon={Utensils}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[10px] text-[#777f76]">
+                  No restaurant listings were found nearby.
+                </p>
+              )}
+            </section>
+            <section aria-label={`Hotels near ${destination}`}>
+              <h4 className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3d463f]">
+                <Hotel size={13} /> Nearby hotels
+              </h4>
+              {hotels.length ? (
+                <div className="space-y-2">
+                  {hotels.slice(0, 6).map((place) => (
+                    <TripPlaceCard
+                      key={place.place_id}
+                      place={place}
+                      icon={Hotel}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[10px] text-[#777f76]">
+                  No hotel listings were found nearby.
+                </p>
+              )}
+            </section>
+          </div>
+          <p className="mt-3 text-[10px] leading-4 text-[#858b82]">
+            {results.restaurant_data_note} Room availability and prices are not
+            checked. Listed hours and service options can change; confirm with
+            the restaurant before visiting.
+          </p>
+        </>
+      ) : null}
+    </section>
+  );
+}
 
 export default function MyTripsPage() {
   const [trips, setTrips] = useState<SavedTrip[]>([]);
@@ -144,6 +457,10 @@ export default function MyTripsPage() {
                       </article>
                     ))}
                   </div>
+                  <SavedTripNearby
+                    origin={trip.request.origin}
+                    destination={trip.request.destination}
+                  />
                 </CardContent>
               </Card>
             ))}
