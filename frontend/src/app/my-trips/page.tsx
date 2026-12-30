@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -200,16 +200,16 @@ function SavedTripNearby({
     return () => controller.abort();
   }, [destination, origin]);
 
-  const restaurants =
+  const restaurants = useMemo(() =>
     results?.nearby.rest_stops.filter((place) =>
       place.types.some(
         (type) =>
           type.startsWith("catering.") ||
           ["restaurant", "cafe", "meal_takeaway", "meal_delivery"].includes(type),
       ),
-    ) ?? [];
-  const hotels = results?.nearby.hotels ?? [];
-  const mapPlaces = [
+    ) ?? [], [results]);
+  const hotels = useMemo(() => results?.nearby.hotels ?? [], [results]);
+  const mapPlaces = useMemo(() => [
     ...restaurants.map((place) => ({
       name: place.name,
       category:
@@ -217,14 +217,38 @@ function SavedTripNearby({
         "Restaurant or cafe",
       kind: "restaurant" as const,
       location: place.location,
+      address: place.address,
+      description: place.editorial_summary,
+      rating: place.rating,
+      userRatingCount: place.user_rating_count,
+      priceLevel: place.price_level,
+      openingHours: place.opening_hours,
+      diningFeatures: place.dining_features ?? [],
+      phone: place.national_phone_number,
+      website: place.website_uri,
+      googleMapsUri: place.google_maps_uri,
+      mapUri: place.map_uri,
+      distanceMeters: place.distance_meters,
     })),
     ...hotels.map((place) => ({
       name: place.name,
       category: "Hotel",
       kind: "hotel" as const,
       location: place.location,
+      address: place.address,
+      description: place.editorial_summary,
+      rating: place.rating,
+      userRatingCount: place.user_rating_count,
+      priceLevel: place.price_level,
+      openingHours: place.opening_hours,
+      diningFeatures: place.dining_features ?? [],
+      phone: place.national_phone_number,
+      website: place.website_uri,
+      googleMapsUri: place.google_maps_uri,
+      mapUri: place.map_uri,
+      distanceMeters: place.distance_meters,
     })),
-  ];
+  ], [hotels, restaurants]);
 
   return (
     <section className="mt-5 border-t border-[#ecebe4] pt-5">

@@ -52,6 +52,7 @@ class TripRouteResponse(BaseModel):
 
 
 class NearbyPlaces(BaseModel):
+    attractions: list[Place] = Field(default_factory=list)
     transport: list[Place] = Field(default_factory=list)
     rest_stops: list[Place] = Field(default_factory=list)
     hotels: list[Place] = Field(default_factory=list)
@@ -74,12 +75,20 @@ class MoodPlaceSearchResponse(BaseModel):
 
 
 class ChatContextPlace(BaseModel):
+    place_id: str | None = None
     name: str
     category: str | None = None
     address: str | None = None
     rating: float | None = None
     user_rating_count: int | None = None
     website_uri: HttpUrl | None = None
+    google_maps_uri: HttpUrl | None = None
+    map_uri: HttpUrl | None = None
+    national_phone_number: str | None = None
+    location: Coordinates | None = None
+    price_level: str | None = None
+    editorial_summary: str | None = None
+    dining_features: list[str] = Field(default_factory=list)
     types: list[str] = Field(default_factory=list, max_length=12)
     distance_meters: int | None = Field(default=None, ge=0)
     opening_hours: str | None = None
@@ -94,6 +103,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     model: str
+    recommended_places: list[ChatContextPlace] = Field(default_factory=list)
 
 
 class ChatDecision(BaseModel):

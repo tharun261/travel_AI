@@ -1,7 +1,5 @@
 import { Suspense } from "react";
-import { LocationExplorer } from "@/components/location-explorer";
-import { getLocationContentForRoute } from "@/lib/location-content";
-import { destinationSlug } from "@/lib/travel-data";
+import { TravelAssistant } from "@/components/travel-assistant";
 
 export default async function AssistantPage({
   searchParams,
@@ -27,13 +25,6 @@ async function AssistantPageContent({
   searchParams: Promise<{ destination?: string }>;
 }) {
   const { destination: query } = await searchParams;
-  const destination = query?.trim() || "Udaipur";
-  const location = getLocationContentForRoute(
-    destinationSlug(destination) || "udaipur",
-    destination,
-  );
-  const searchQuery = destination.includes(",")
-    ? destination
-    : `${destination}, India`;
-  return <LocationExplorer location={location} searchQuery={searchQuery} />;
+  const destination = query?.trim() ?? "";
+  return <TravelAssistant key={destination} initialDestination={destination} />;
 }

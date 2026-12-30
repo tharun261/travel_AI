@@ -8,8 +8,20 @@ type Coordinates = { latitude: number; longitude: number };
 type MapPlace = {
   name: string;
   category?: string;
-  kind?: "hotel" | "restaurant";
+  kind?: "hotel" | "restaurant" | "attraction" | "park" | "transport" | "other";
   location: Coordinates | null;
+  address?: string | null;
+  rating?: number | null;
+  userRatingCount?: number | null;
+  priceLevel?: string | null;
+  openingHours?: string | null;
+  description?: string | null;
+  diningFeatures?: string[];
+  phone?: string | null;
+  website?: string | null;
+  googleMapsUri?: string | null;
+  mapUri?: string | null;
+  distanceMeters?: number | null;
 };
 const EMPTY_MAP_PLACES: MapPlace[] = [];
 
@@ -18,6 +30,7 @@ type MapPreviewProps = {
   query: string;
   center?: Coordinates;
   places?: MapPlace[];
+  centerDetails?: Omit<MapPlace, "location">;
   route?: Coordinates[][];
   routeStartName?: string;
   heightClassName?: string;
@@ -28,6 +41,7 @@ export function MapPreview({
   query,
   center,
   places = EMPTY_MAP_PLACES,
+  centerDetails,
   route,
   routeStartName,
   heightClassName = "h-[300px]",
@@ -48,6 +62,13 @@ export function MapPreview({
     center ??
     (geocodedLocation?.query === query ? geocodedLocation.center : undefined);
   const hasRoute = Boolean(route?.some((line) => line.length > 1));
+  const placeKinds = Array.from(
+    new Set(
+      places
+        .map((place) => place.kind)
+        .filter((kind): kind is NonNullable<MapPlace["kind"]> => Boolean(kind)),
+    ),
+  );
   const currentMapError =
     mapError?.query === query ? mapError.message : null;
   const isLocating =
@@ -58,6 +79,86 @@ export function MapPreview({
   const coordinatesLink = resolvedCenter
     ? `https://www.openstreetmap.org/?mlat=${resolvedCenter.latitude}&mlon=${resolvedCenter.longitude}#map=16/${resolvedCenter.latitude}/${resolvedCenter.longitude}`
     : `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;
+
+  function bindPlacePopup(marker: LeafletMarker, place: Omit<MapPlace, "location">) {
+    const popup = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = place.name;
+    popup.appendChild(title);
+
+    const addLine = (text: string) => {
+      const line = document.createElement("div");
+      line.textContent = text;
+      popup.appendChild(line);
+    };
+    if (place.category) addLine(place.category);
+    if (place.address) addLine(place.address);
+    if (place.description) addLine(place.description);
+    if (place.rating != null) {
+      addLine(
+        `Rating: ${place.rating.toFixed(1)}${
+          place.userRatingCount == null
+            ? ""
+            : ` (${place.userRatingCount.toLocaleString()} ratings)`
+        }`,
+      );
+    } else {
+      addLine("Rating unavailable");
+    }
+    if (place.priceLevel) {
+      addLine(
+        `Price: ${place.priceLevel
+          .replace(/^PRICE_LEVEL_/, "")
+          .replaceAll("_", " ")
+          .toLowerCase()}`,
+      );
+    }
+    if (place.distanceMeters != null) {
+      addLine(
+        `Distance: ${
+          place.distanceMeters < 1000
+            ? `${place.distanceMeters} m`
+            : `${(place.distanceMeters / 1000).toFixed(1)} km`
+        }`,
+      );
+    }
+    if (place.diningFeatures?.length) {
+      addLine(`Services: ${place.diningFeatures.join(" · ")}`);
+    }
+    if (place.openingHours) {
+      const hours = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Listed opening hours";
+      const description = document.createElement("div");
+      description.textContent = place.openingHours;
+      description.style.whiteSpace = "pre-line";
+      hours.append(summary, description);
+      popup.appendChild(hours);
+    }
+    const links = document.createElement("div");
+    const addLink = (label: string, href: string | null | undefined) => {
+      if (!href) return;
+      const link = document.createElement("a");
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      link.textContent = label;
+      link.style.marginRight = "10px";
+      links.appendChild(link);
+    };
+    if (place.phone) {
+      const phone = document.createElement("a");
+      phone.href = `tel:${place.phone}`;
+      phone.textContent = "Call";
+      phone.style.marginRight = "10px";
+      links.appendChild(phone);
+    }
+    addLink("Website", place.website);
+    addLink("Google Maps", place.googleMapsUri);
+    addLink("OpenStreetMap", place.mapUri);
+    if (links.childElementCount > 0) popup.appendChild(links);
+    marker.bindPopup(popup);
+  }
 
   useEffect(() => {
     const key = geoapifyKey;
@@ -183,11 +284,10 @@ export function MapPreview({
                   iconAnchor: [13, 13],
                 }),
           }).addTo(leafletMap.current);
-          if (hasRoute) {
-            const destinationPopup = document.createElement("div");
-            destinationPopup.textContent = `Destination: ${placeName}`;
-            leafletMarker.current.bindPopup(destinationPopup);
-          }
+          bindPlacePopup(leafletMarker.current, centerDetails ?? {
+            name: `Destination: ${placeName}`,
+            category: "Destination",
+          });
         } else {
           leafletMarker.current?.setLatLng(point);
           window.setTimeout(() => leafletMap.current?.invalidateSize(), 0);
@@ -268,34 +368,26 @@ export function MapPreview({
             place.location.latitude,
             place.location.longitude,
           ];
-          const marker = place.kind
-            ? L.marker(point, {
-                title: place.name,
-                alt: place.name,
-                icon: L.divIcon({
-                  className: `travelmate-place-marker ${place.kind}`,
-                  html: `<span>${place.kind === "hotel" ? "H" : "R"}</span>`,
-                  iconSize: [28, 28],
-                  iconAnchor: [14, 14],
-                }),
-              }).addTo(markers)
-            : L.circleMarker(point, {
-                color: "#ffffff",
-                fillColor: "#6b60df",
-                fillOpacity: 1,
-                radius: 7,
-                weight: 2,
-              }).addTo(markers);
-          const popup = document.createElement("div");
-          const name = document.createElement("strong");
-          name.textContent = place.name;
-          popup.appendChild(name);
-          if (place.category) {
-            const category = document.createElement("div");
-            category.textContent = place.category;
-            popup.appendChild(category);
-          }
-          marker.bindPopup(popup);
+          const kind = place.kind ?? "other";
+          const markerLabels: Record<NonNullable<MapPlace["kind"]>, string> = {
+            hotel: "H",
+            restaurant: "R",
+            attraction: "A",
+            park: "P",
+            transport: "T",
+            other: "•",
+          };
+          const marker = L.marker(point, {
+            title: place.name,
+            alt: place.name,
+            icon: L.divIcon({
+              className: `travelmate-place-marker ${kind}`,
+              html: `<span>${markerLabels[kind]}</span>`,
+              iconSize: [28, 28],
+              iconAnchor: [14, 14],
+            }),
+          }).addTo(markers);
+          bindPlacePopup(marker, place);
         });
       })
       .catch(() => {
@@ -319,6 +411,7 @@ export function MapPreview({
     hasRoute,
     placeName,
     places,
+    centerDetails,
     query,
     resolvedCenter,
     route,
@@ -362,7 +455,7 @@ export function MapPreview({
             className="absolute inset-0"
             aria-label={`Geoapify map of ${placeName}`}
           />
-          {(places.some((place) => place.kind) || hasRoute) && (
+          {(placeKinds.length > 0 || hasRoute) && (
             <div className="absolute left-3 top-3 z-[1000] flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-white/95 px-3 py-2 text-[10px] font-semibold text-[#4c554d] shadow">
               {hasRoute && (
                 <span className="inline-flex items-center gap-1">
@@ -370,12 +463,34 @@ export function MapPreview({
                   Driving route: A to B
                 </span>
               )}
-              {places.some((place) => place.kind) && (
-                <>
-                  <span><b className="mr-1 text-[#d7763b]">H</b> Hotels</span>
-                  <span><b className="mr-1 text-[#6b60df]">R</b> Restaurants</span>
-                </>
-              )}
+              {placeKinds.map((kind) => (
+                <span key={kind}>
+                  <b className={`mr-1 travelmate-map-legend-${kind}`}>
+                    {kind === "hotel"
+                      ? "H"
+                      : kind === "restaurant"
+                        ? "R"
+                        : kind === "attraction"
+                          ? "A"
+                          : kind === "park"
+                            ? "P"
+                            : kind === "transport"
+                              ? "T"
+                              : "•"}
+                  </b>
+                  {kind === "hotel"
+                    ? "Hotels"
+                    : kind === "restaurant"
+                      ? "Restaurants"
+                      : kind === "attraction"
+                        ? "Attractions"
+                        : kind === "park"
+                          ? "Parks"
+                          : kind === "transport"
+                            ? "Transport"
+                            : "Other places"}
+                </span>
+              ))}
             </div>
           )}
           {currentMapError && (

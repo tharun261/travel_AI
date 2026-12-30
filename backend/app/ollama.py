@@ -28,7 +28,7 @@ class OllamaService:
         self.client = client
         self.settings = settings
 
-    async def reply(self, request: ChatRequest) -> dict[str, str]:
+    async def reply(self, request: ChatRequest) -> dict[str, Any]:
         intent = _listing_intent(request.message)
         candidates = (
             [
@@ -43,6 +43,7 @@ class OllamaService:
             return {
                 "reply": _no_matching_listings_reply(intent),
                 "model": self.settings.ollama_model,
+                "recommended_places": [],
             }
 
         context = [
@@ -76,8 +77,9 @@ class OllamaService:
                         {
                             "role": "system",
                             "content": (
-                                "You are TravelMate's intent and place-ranking "
-                                "assistant. Return only JSON matching the schema. "
+                                "You are TravelMate, a knowledgeable and practical "
+                                "travel agency manager. Return only JSON matching "
+                                "the schema. "
                                 "For place-specific questions, use only candidates "
                                 "whose category matches the request. The candidate "
                                 "list is already filtered for the requested kind of "
@@ -88,7 +90,16 @@ class OllamaService:
                                 "empty string. If no candidate fits, return no "
                                 "indices. Never invent a place or claim ambience, "
                                 "quality, menus, prices, opening status, hours, or "
-                                "availability. For general planning questions, set "
+                                "availability. For requests for hidden gems or "
+                                "local finds, select only listed candidates and "
+                                "do not claim a place is secret, uncrowded, or "
+                                "lesser-known as a verified fact. Do not select "
+                                "globally famous landmark names for hidden-gem "
+                                "requests. Prefer nature areas, parks, and smaller "
+                                "listed sights when they fit. Return no "
+                                "recommendations rather than relabel an iconic "
+                                "sight. For general "
+                                "planning questions, set "
                                 "mode to 'general_advice', return no indices, and "
                                 "give concise guidance without named venues, current "
                                 "conditions, prices, opening hours, or travel "
@@ -98,7 +109,7 @@ class OllamaService:
                         },
                         {"role": "user", "content": prompt},
                     ],
-                    "options": {"temperature": 0.1},
+                    "options": {"temperature": 0.1, "num_predict": 256},
                 },
                 timeout=self.settings.ollama_timeout_seconds,
             )
@@ -148,6 +159,7 @@ class OllamaService:
                 "Ollama returned an unknown place recommendation. Please try again.",
                 502,
             )
+        recommended_places: list[ChatContextPlace] = []
         if decision.mode == "local_listings":
             filtered_request = request.model_copy(
                 update={"context": candidates}
@@ -155,6 +167,9 @@ class OllamaService:
             reply = _format_place_recommendations(
                 filtered_request, decision.place_indices
             )
+            recommended_places = [
+                candidates[index] for index in decision.place_indices
+            ]
         else:
             if decision.place_indices or not decision.general_advice.strip():
                 raise OllamaError(
@@ -165,7 +180,11 @@ class OllamaService:
                 "General planning idea (not a live place check): "
                 f"{decision.general_advice.strip()}"
             )
-        return {"reply": reply, "model": self.settings.ollama_model}
+        return {
+            "reply": reply,
+            "model": self.settings.ollama_model,
+            "recommended_places": recommended_places,
+        }
 
     async def plan(self, request: TripPlanRequest) -> GeneratedItinerary:
         trip_details = {
@@ -392,7 +411,8 @@ def _listing_intent(message: str) -> str | None:
     if re.search(
         r"\b(activity|activities|attraction|sight|things to do|places? to "
         r"(?:see|visit)|tourist|explore|visit|temple|palace|fort|museum|lake|park|"
-        r"nightlife|scenic|viewpoint)\b",
+        r"nightlife|scenic|viewpoint|hidden(?:\s+gems?)?|local finds?|"
+        r"lesser[- ]known|offbeat|spots? around)\b",
         normalized,
     ):
         return "activity"
@@ -400,6 +420,9 @@ def _listing_intent(message: str) -> str | None:
 
 
 def _place_matches_intent(place: ChatContextPlace, intent: str) -> bool:
+    if _looks_like_address_label(place.name):
+        return False
+
     categories = [category.casefold() for category in place.types]
     label = (place.category or "").casefold()
 
@@ -428,6 +451,14 @@ def _place_matches_intent(place: ChatContextPlace, intent: str) -> bool:
         "leisure",
         "entertainment",
         "sport",
+    )
+
+
+def _looks_like_address_label(name: str) -> bool:
+    normalized = name.casefold().strip()
+    return bool(
+        re.search(r"\b(?:road|street|highway|district|postcode|pin code)\s*$", normalized)
+        or re.search(r"(?:^|\s)-?\s*\d{5,6}$", normalized)
     )
 
 
@@ -461,11 +492,17 @@ def _format_place_recommendations(
             "different category or increase the nearby search radius."
         )
 
-    lines = [
-        "These nearby listings best match the type of place you asked for. "
-        "The listing data doesn't confirm atmosphere, current opening status, "
-        "menus, or prices:"
-    ]
+    if re.search(r"\b(hidden|gems?|local finds?|lesser[- ]known|offbeat)\b", request.message, re.I):
+        opening = (
+            "As your travel manager, I found these live local listings to consider. "
+            "The map data cannot verify whether a place is truly hidden or uncrowded:"
+        )
+    else:
+        opening = (
+            "As your travel manager, these live nearby listings best match your "
+            "request. Confirm current details before you go:"
+        )
+    lines = [opening]
     for index in place_indices:
         place = request.context[index]
         details = [place.category or "nearby place"]

@@ -150,6 +150,14 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
             feature = geoapify_feature(
                 "geo-hotel", "Example Hotel", categories=["accommodation.hotel"]
             )
+        elif "tourism.attraction" in categories:
+            assert "natural" in categories
+            assert "leisure.park" in categories
+            feature = geoapify_feature(
+                "geo-attraction",
+                "City Palace",
+                categories=["tourism.attraction"],
+            )
         elif "public_transport" in categories:
             feature = geoapify_feature(
                 "geo-bus-stop",
@@ -180,6 +188,7 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
         "longitude": 73.7125,
     }
     assert payload["radius_km"] == 25
+    assert payload["nearby"]["attractions"][0]["name"] == "City Palace"
     assert payload["nearby"]["transport"][0]["name"] == "Udaipur Bus Station"
     assert payload["nearby"]["transport"][0]["rating"] is None
     assert payload["nearby"]["hotels"][0]["place_id"] == "geo-hotel"
@@ -443,6 +452,7 @@ def test_places_search_omits_results_without_display_names() -> None:
             payload["nearby"]["transport"],
             payload["nearby"]["rest_stops"],
             payload["nearby"]["hotels"],
+            payload["nearby"]["attractions"],
             payload["india_discovery"],
         )
     )
@@ -452,6 +462,7 @@ def test_places_search_omits_results_without_display_names() -> None:
             payload["nearby"]["transport"],
             payload["nearby"]["rest_stops"],
             payload["nearby"]["hotels"],
+            payload["nearby"]["attractions"],
             payload["india_discovery"],
         )
         for place in group
@@ -583,6 +594,7 @@ def test_chat_uses_configured_qwen_model() -> None:
         body = json.loads(request.content)
         assert body["model"] == "qwen2.5:3b"
         assert body["stream"] is False
+        assert body["options"]["num_predict"] == 256
         assert "properties" in body["format"]
         assert body["format"]["properties"]["place_indices"]["items"]["enum"] == [
             0
@@ -626,16 +638,15 @@ def test_chat_uses_configured_qwen_model() -> None:
         )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "reply": (
-            "These nearby listings best match the type of place you asked for. "
-            "The listing data doesn't confirm atmosphere, current opening status, "
-            "menus, or prices:\n"
-            "- Example Hotel — hotel; about 420 m away; listed rating 4.5; "
-            "listed hours: Listed hours (confirm before visiting)."
-        ),
-        "model": "qwen2.5:3b",
-    }
+    result = response.json()
+    assert result["reply"] == (
+        "As your travel manager, these live nearby listings best match your "
+        "request. Confirm current details before you go:\n"
+        "- Example Hotel — hotel; about 420 m away; listed rating 4.5; "
+        "listed hours: Listed hours (confirm before visiting)."
+    )
+    assert result["model"] == "qwen2.5:3b"
+    assert result["recommended_places"][0]["name"] == "Example Hotel"
 
 
 def test_chat_returns_general_guidance_as_unverified() -> None:
@@ -682,6 +693,7 @@ def test_chat_only_receives_listings_matching_the_question() -> None:
         candidate_json = body["messages"][1]["content"]
         assert "City Palace" in candidate_json
         assert "Example Hotel" not in candidate_json
+        assert "Jagdish Temple Road" not in candidate_json
         assert body["format"]["properties"]["place_indices"]["items"]["enum"] == [
             0
         ]
@@ -704,7 +716,7 @@ def test_chat_only_receives_listings_matching_the_question() -> None:
         response = client.post(
             "/api/chat",
             json={
-                "message": "What attractions should I visit?",
+                "message": "What hidden spots should I visit?",
                 "destination": "Udaipur",
                 "context": [
                     {
@@ -714,8 +726,16 @@ def test_chat_only_receives_listings_matching_the_question() -> None:
                     },
                     {
                         "name": "City Palace",
-                        "category": "rest stop",
+                        "place_id": "city-palace-id",
+                        "category": "attraction",
+                        "location": {"latitude": 24.576, "longitude": 73.683},
                         "types": ["tourism.attraction"],
+                    },
+                    {
+                        "name": "Jagdish Temple Road",
+                        "place_id": "jagdish-road-id",
+                        "category": "attraction",
+                        "types": ["tourism.sights"],
                     },
                 ],
             },
@@ -724,6 +744,7 @@ def test_chat_only_receives_listings_matching_the_question() -> None:
     assert response.status_code == 200
     assert "City Palace" in response.json()["reply"]
     assert "Example Hotel" not in response.json()["reply"]
+    assert response.json()["recommended_places"][0]["place_id"] == "city-palace-id"
 
 
 def test_chat_handles_a_place_question_without_matching_listings() -> None:

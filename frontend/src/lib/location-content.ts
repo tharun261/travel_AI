@@ -9,6 +9,11 @@ export type NearbyPlace = {
   mapUri?: string;
   rating?: number | null;
   userRatingCount?: number | null;
+  priceLevel?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  openingHours?: string | null;
+  diningFeatures?: string[];
 };
 
 export type MenuItem = {
@@ -27,6 +32,12 @@ export type Hotel = {
   description: string;
   amenities: string[];
   menu: MenuItem[];
+  phone?: string;
+  website?: string;
+  openingHours?: string;
+  mapUri?: string;
+  distance?: string;
+  diningFeatures?: string[];
 };
 
 export type LocationContent = {

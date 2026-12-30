@@ -228,6 +228,25 @@ export function HotelDetail({
             placeName={activeHotel.name}
             query={hotelMapQuery}
             center={placeDetails?.location ?? undefined}
+            centerDetails={
+              placeDetails
+                ? {
+                    name: placeDetails.name,
+                    category: "Hotel",
+                    kind: "hotel",
+                    address: placeDetails.address,
+                    description: placeDetails.editorial_summary,
+                    rating: placeDetails.rating,
+                    userRatingCount: placeDetails.user_rating_count,
+                    priceLevel: placeDetails.price_level,
+                    openingHours: placeDetails.opening_hours,
+                    phone: placeDetails.national_phone_number,
+                    website: placeDetails.website_uri,
+                    googleMapsUri: placeDetails.google_maps_uri,
+                    mapUri: placeDetails.map_uri,
+                  }
+                : undefined
+            }
           />
           <section className="rounded-[22px] border border-[#e9eaf2] bg-white/90 p-5 shadow-[0_14px_40px_rgba(40,42,78,0.05)] sm:p-6">
             <div className="flex items-center gap-3">

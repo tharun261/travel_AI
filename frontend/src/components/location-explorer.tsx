@@ -8,6 +8,7 @@ import {
   Bot,
   Bus,
   Coffee,
+  Landmark,
   MapPin,
   Send,
   Sparkles,
@@ -51,26 +52,125 @@ function NearbyCard({
         <p className="mt-2 text-[11px] leading-[1.7] text-[#73768b]">
           {place.note}
         </p>
-        {place.rating != null && (
-          <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#6f7186]">
-            <Star size={11} className="text-[#e5a938]" fill="currentColor" />
-            {place.rating.toFixed(1)}
-            {place.userRatingCount != null && ` · ${place.userRatingCount} ratings`}
-          </p>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-[#6f7186]">
+          <span className="inline-flex items-center gap-1">
+            {place.rating != null ? (
+              <>
+                <Star size={11} className="text-[#e5a938]" fill="currentColor" />
+                {place.rating.toFixed(1)}
+                {place.userRatingCount != null &&
+                  ` · ${place.userRatingCount.toLocaleString()} ratings`}
+              </>
+            ) : (
+              "Rating unavailable"
+            )}
+          </span>
+          {place.priceLevel && (
+            <span>
+              Price: {place.priceLevel.replace(/^PRICE_LEVEL_/, "").replaceAll("_", " ").toLowerCase()}
+            </span>
+          )}
+          {place.diningFeatures?.map((feature) => (
+            <span key={feature}>{feature}</span>
+          ))}
+        </div>
+        {place.openingHours && (
+          <details className="mt-2 text-[10px] text-[#687087]">
+            <summary className="cursor-pointer font-semibold">
+              Listed opening hours
+            </summary>
+            <p className="mt-1 whitespace-pre-line leading-4">
+              {place.openingHours}
+            </p>
+          </details>
         )}
-        {place.mapUri && (
-          <a
-            href={place.mapUri}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 block text-[10px] font-semibold text-[#655bdb] hover:underline"
-          >
-            Open map
-          </a>
-        )}
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+          {place.phone && (
+            <a href={`tel:${place.phone}`} className="text-[10px] font-semibold text-[#655bdb] hover:underline">
+              Call
+            </a>
+          )}
+          {place.website && (
+            <a href={place.website} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
+              Official website
+            </a>
+          )}
+          {place.mapUri && (
+            <a href={place.mapUri} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
+              Open map
+            </a>
+          )}
+        </div>
       </div>
     </article>
   );
+}
+
+function placeCategory(types: string[], fallback: string): string {
+  const knownTypes: [string, string][] = [
+    ["catering.restaurant", "Restaurant"],
+    ["restaurant", "Restaurant"],
+    ["catering.cafe", "Cafe"],
+    ["cafe", "Cafe"],
+    ["accommodation.hotel", "Hotel"],
+    ["hotel", "Hotel"],
+    ["leisure.park", "Park"],
+    ["tourism.attraction", "Tourist attraction"],
+    ["tourism.sights", "Tourist sight"],
+    ["entertainment.museum", "Museum"],
+    ["natural", "Nature area"],
+    ["public_transport", "Public transport"],
+    ["railway", "Railway"],
+    ["airport", "Airport"],
+  ];
+  const match = knownTypes.find(([type]) =>
+    types.some((placeType) => placeType === type || placeType.startsWith(`${type}.`)),
+  );
+  return match?.[1] ?? fallback;
+}
+
+function placeKind(
+  types: string[],
+): "hotel" | "restaurant" | "attraction" | "park" | "transport" | "other" {
+  if (types.some((type) => type.startsWith("accommodation.") || type === "lodging")) {
+    return "hotel";
+  }
+  if (
+    types.some(
+      (type) =>
+        type.startsWith("catering.") ||
+        type === "restaurant" ||
+        type === "cafe",
+    )
+  ) {
+    return "restaurant";
+  }
+  if (
+    types.some(
+      (type) =>
+        type.startsWith("tourism.") ||
+        type === "tourism" ||
+        type === "tourist_attraction" ||
+        type === "museum" ||
+        type.startsWith("natural."),
+    )
+  ) {
+    return "attraction";
+  }
+  if (types.some((type) => type.startsWith("leisure.park"))) return "park";
+  if (
+    types.some(
+      (type) =>
+        type.startsWith("public_transport") ||
+        type.startsWith("railway") ||
+        type === "airport" ||
+        type === "bus_station" ||
+        type === "train_station",
+    )
+  ) {
+    return "transport";
+  }
+  return "other";
 }
 
 function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
@@ -78,7 +178,7 @@ function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
   return {
     id: place.place_id,
     name: place.name,
-    category,
+    category: placeCategory(place.types, category),
     distance:
       distance == null
         ? "Distance unavailable"
@@ -89,6 +189,11 @@ function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
     mapUri: place.map_uri ?? place.google_maps_uri ?? undefined,
     rating: place.rating,
     userRatingCount: place.user_rating_count,
+    priceLevel: place.price_level,
+    phone: place.national_phone_number,
+    website: place.website_uri,
+    openingHours: place.opening_hours,
+    diningFeatures: place.dining_features ?? [],
   };
 }
 
@@ -99,13 +204,24 @@ function toHotelPreview(place: PlaceSummary) {
     rating: place.rating?.toFixed(1) ?? "—",
     reviewCount:
       place.user_rating_count == null
-        ? "Google review enrichment on details page"
+        ? "Reviews unavailable"
         : `${place.user_rating_count.toLocaleString()} Google ratings`,
     price: place.price_level?.replace("PRICE_LEVEL_", "").replaceAll("_", " ") ?? "Price unavailable",
     address: place.address ?? "Address unavailable",
     description: place.editorial_summary ?? "Geoapify place listing.",
     amenities: [],
     menu: [],
+    phone: place.national_phone_number ?? undefined,
+    website: place.website_uri ?? undefined,
+    openingHours: place.opening_hours ?? undefined,
+    mapUri: place.google_maps_uri ?? place.map_uri ?? undefined,
+    distance:
+      place.distance_meters == null
+        ? undefined
+        : place.distance_meters < 1000
+          ? `${place.distance_meters} m away`
+          : `${(place.distance_meters / 1000).toFixed(1)} km away`,
+    diningFeatures: place.dining_features ?? [],
   };
 }
 
@@ -198,6 +314,10 @@ export function LocationExplorer({
     setSendingMessage(true);
 
     const nearby = placeResults?.nearby;
+    const prefersAttractions =
+      /\b(attraction|sight|things to do|places? to (?:see|visit)|tourist|temple|palace|fort|museum|explore)\b/i.test(
+        question,
+      );
     const prefersHotels = /\b(hotel|stay|room|accommodation|lodging)\b/i.test(
       question,
     );
@@ -205,19 +325,28 @@ export function LocationExplorer({
       question,
     );
     const groups = nearby
-      ? prefersHotels
+      ? prefersAttractions
+        ? [
+            ["attraction", nearby.attractions],
+            ["rest stop", nearby.rest_stops],
+            ["hotel", nearby.hotels],
+          ] as const
+        : prefersHotels
         ? [
             ["hotel", nearby.hotels],
+            ["attraction", nearby.attractions],
             ["rest stop", nearby.rest_stops],
             ["transport", nearby.transport],
           ] as const
         : prefersTransport
           ? [
               ["transport", nearby.transport],
+              ["attraction", nearby.attractions],
               ["rest stop", nearby.rest_stops],
               ["hotel", nearby.hotels],
             ] as const
           : [
+              ["attraction", nearby.attractions],
               ["rest stop", nearby.rest_stops],
               ["hotel", nearby.hotels],
               ["transport", nearby.transport],
@@ -275,6 +404,10 @@ export function LocationExplorer({
     placeResults?.nearby.transport.map((place) =>
       toNearbyPlace(place, "Geoapify transport"),
     ) ?? location.transport;
+  const attractionPlaces =
+    placeResults?.nearby.attractions.map((place) =>
+      toNearbyPlace(place, "Geoapify attraction"),
+    ) ?? [];
   const restStopPlaces =
     placeResults?.nearby.rest_stops.map((place) =>
       toNearbyPlace(place, "Geoapify result"),
@@ -290,13 +423,27 @@ export function LocationExplorer({
     () =>
       placeResults
         ? [
+            ...placeResults.nearby.attractions,
             ...placeResults.nearby.transport,
             ...placeResults.nearby.rest_stops,
             ...placeResults.nearby.hotels,
           ].map((place) => ({
             name: place.name,
-            category: place.types[0],
+            category: placeCategory(place.types, "Nearby place"),
+            kind: placeKind(place.types),
             location: place.location,
+            address: place.address,
+            description: place.editorial_summary,
+            rating: place.rating,
+            userRatingCount: place.user_rating_count,
+            priceLevel: place.price_level,
+            openingHours: place.opening_hours,
+            diningFeatures: place.dining_features ?? [],
+            phone: place.national_phone_number,
+            website: place.website_uri,
+            googleMapsUri: place.google_maps_uri,
+            mapUri: place.map_uri,
+            distanceMeters: place.distance_meters,
           }))
         : [],
     [placeResults],
@@ -400,6 +547,44 @@ export function LocationExplorer({
           </section>
         </div>
 
+        <section className="mt-12" aria-labelledby="attractions-heading">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[9px] font-extrabold tracking-[0.16em] text-[#7770dc]">
+                PLACES TO EXPLORE
+              </p>
+              <h2
+                id="attractions-heading"
+                className="mt-1 text-[24px] font-bold tracking-[-0.05em] text-[#292b45]"
+              >
+                Nearby tourist attractions
+              </h2>
+              <p className="mt-1.5 text-[11px] leading-5 text-[#85889b]">
+                Map listings within {radiusKm} km of {destination.name}; check
+                current access and hours before visiting.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-2 text-[10px] font-semibold text-[#85889b]">
+              <Landmark size={13} className="text-[#7167e8]" />
+              {placeResults ? "Geoapify results" : "Live results require backend"}
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {attractionPlaces.map((place, index) => (
+              <NearbyCard
+                key={`${place.id ?? place.name}-${index}`}
+                place={place}
+                icon={Landmark}
+              />
+            ))}
+            {placeResults && attractionPlaces.length === 0 && (
+              <p className="rounded-xl bg-white/80 p-4 text-[10px] leading-5 text-[#777a90]">
+                No nearby tourist attractions were found in this radius.
+              </p>
+            )}
+          </div>
+        </section>
+
         <section className="mt-12" aria-labelledby="stops-heading">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -436,6 +621,11 @@ export function LocationExplorer({
               </p>
             )}
           </div>
+          {placeResults?.restaurant_data_note && (
+            <p className="mt-4 rounded-xl border border-[#ece9d8] bg-[#fffcf2] px-3 py-2.5 text-[10px] leading-5 text-[#77704f]">
+              {placeResults.restaurant_data_note}
+            </p>
+          )}
         </section>
 
         <section className="mt-12 rounded-[24px] border border-[#e9eaf2] bg-white/85 p-5 shadow-[0_12px_35px_rgba(40,42,78,0.05)] sm:p-7" aria-labelledby="india-discovery-heading">
@@ -608,6 +798,26 @@ export function LocationExplorer({
                     <MapPin size={12} className="mt-0.5 shrink-0 text-[#7770dc]" />
                     {hotel.address}
                   </p>
+                  {hotel.distance && (
+                    <p className="mt-1 text-[10px] text-[#8a8d9e]">
+                      {hotel.distance} from destination
+                    </p>
+                  )}
+                  {hotel.openingHours && (
+                    <details className="mt-2 text-[10px] text-[#687087]">
+                      <summary className="cursor-pointer font-semibold">
+                        Listed opening hours
+                      </summary>
+                      <p className="mt-1 whitespace-pre-line leading-4">
+                        {hotel.openingHours}
+                      </p>
+                    </details>
+                  )}
+                  {hotel.diningFeatures && hotel.diningFeatures.length > 0 && (
+                    <p className="mt-2 text-[10px] leading-4 text-[#68736a]">
+                      On-site dining: {hotel.diningFeatures.join(" · ")}
+                    </p>
+                  )}
                   <div className="mt-4 flex flex-wrap gap-1.5">
                     {hotel.amenities.slice(0, 3).map((amenity) => (
                       <span
@@ -617,6 +827,23 @@ export function LocationExplorer({
                         {amenity}
                       </span>
                     ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                    {hotel.phone && (
+                    <a href={`tel:${hotel.phone}`} className="text-[10px] font-semibold text-[#655bdb] hover:underline">
+                      Call hotel
+                    </a>
+                    )}
+                    {hotel.website && (
+                    <a href={hotel.website} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
+                      Official website
+                    </a>
+                    )}
+                    {hotel.mapUri && (
+                    <a href={hotel.mapUri} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
+                      Map
+                    </a>
+                    )}
                   </div>
                   <Link
                     href={`/locations/${destinationSlug(destination.name)}/hotels/${encodeURIComponent(hotel.slug)}?q=${encodeURIComponent(mapQuery)}`}

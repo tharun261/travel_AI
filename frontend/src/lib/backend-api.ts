@@ -37,6 +37,7 @@ export type PlaceSearchResponse = {
   };
   radius_km: number;
   nearby: {
+    attractions: PlaceSummary[];
     transport: PlaceSummary[];
     rest_stops: PlaceSummary[];
     hotels: PlaceSummary[];
@@ -56,6 +57,27 @@ export type MoodPlaceSearchResponse = {
 export type ChatApiResponse = {
   reply: string;
   model: string;
+  recommended_places: ChatRecommendation[];
+};
+
+export type ChatRecommendation = {
+  place_id: string | null;
+  name: string;
+  category: string | null;
+  address: string | null;
+  rating: number | null;
+  user_rating_count: number | null;
+  website_uri: string | null;
+  google_maps_uri: string | null;
+  map_uri: string | null;
+  national_phone_number: string | null;
+  location: { latitude: number; longitude: number } | null;
+  price_level: string | null;
+  editorial_summary: string | null;
+  dining_features: string[];
+  types: string[];
+  distance_meters: number | null;
+  opening_hours: string | null;
 };
 
 export type TripPlanRequest = {

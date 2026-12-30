@@ -20,12 +20,17 @@ from app.schemas import (
 GEOAPIFY_ROOT = "https://api.geoapify.com"
 MAX_ROUTE_POINTS_PER_LINE = 2_000
 NEARBY_CATEGORIES = {
+    "attractions": [
+        "tourism.attraction",
+        "tourism.sights",
+        "entertainment.museum",
+        "natural",
+        "leisure.park",
+    ],
     "transport": ["public_transport", "railway", "airport"],
     "rest_stops": [
         "catering.cafe",
         "catering.restaurant",
-        "leisure.park",
-        "tourism",
     ],
     "hotels": [
         "accommodation.hotel",
@@ -98,6 +103,7 @@ class GeoapifyPlacesService:
                 "Geoapify data."
             )
         nearby = NearbyPlaces(
+            attractions=grouped["attractions"],
             transport=grouped["transport"],
             rest_stops=grouped["rest_stops"],
             hotels=grouped["hotels"],

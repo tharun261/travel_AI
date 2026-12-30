@@ -195,6 +195,50 @@
   background: #d7763b;
 }
 
+.travelmate-place-marker.restaurant span {
+  background: #6b60df;
+}
+
+.travelmate-place-marker.attraction span {
+  background: #b64f65;
+}
+
+.travelmate-place-marker.park span {
+  background: #4b8a64;
+}
+
+.travelmate-place-marker.transport span {
+  background: #2b7190;
+}
+
+.travelmate-place-marker.other span {
+  background: #687087;
+}
+
+.travelmate-map-legend-hotel {
+  color: #d7763b;
+}
+
+.travelmate-map-legend-restaurant {
+  color: #6b60df;
+}
+
+.travelmate-map-legend-attraction {
+  color: #b64f65;
+}
+
+.travelmate-map-legend-park {
+  color: #4b8a64;
+}
+
+.travelmate-map-legend-transport {
+  color: #2b7190;
+}
+
+.travelmate-map-legend-other {
+  color: #687087;
+}
+
 .travelmate-route-marker {
   border: 0;
   background: transparent;
