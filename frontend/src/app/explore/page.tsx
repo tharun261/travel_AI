@@ -21,16 +21,17 @@ export default function ExplorePage() {
     <main className="ambient-background min-h-screen">
       <SiteHeader />
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-9 sm:px-8 sm:pt-12">
-        <p className="section-eyebrow">DISCOVER INDIA</p>
+        <p className="section-eyebrow">DISCOVER THE WORLD</p>
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-[32px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[42px]">
-              Explore destinations across India
+              Explore destinations everywhere
             </h1>
             <p className="mt-2 max-w-[620px] text-[13px] leading-6 text-[#777f76]">
               Search for any city, landmark, temple, national park, or region.
-              Live map and nearby-place coverage depends on the available
-              Geoapify/OpenStreetMap data.
+              Open a destination to see live nearby places, a map, and the
+              travel assistant. Coverage depends on available Geoapify and
+              OpenStreetMap data.
             </p>
           </div>
           <Link
@@ -60,7 +61,7 @@ export default function ExplorePage() {
               return (
                 <Link
                   key={place}
-                  href={`/locations/${destinationSlug(place)}?q=${encodeURIComponent(destination)}`}
+                  href={`/assistant?destination=${encodeURIComponent(destination)}`}
                   className="rounded-full border border-[#e7e5dd] bg-white/80 px-3 py-2 text-[10px] font-medium text-[#646b62] transition hover:border-[#cbd9c7] hover:bg-[#f5f8f2] hover:text-[#355e4d]"
                 >
                   {place}

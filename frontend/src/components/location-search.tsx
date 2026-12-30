@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Search } from "lucide-react";
-import { destinationSlug } from "@/lib/travel-data";
 
 export function LocationSearch() {
   const [query, setQuery] = useState("");
@@ -13,12 +12,7 @@ export function LocationSearch() {
     event.preventDefault();
     const searchText = query.trim();
     if (!searchText) return;
-    const destination = /(?:,\s*)?india$/i.test(searchText)
-      ? searchText
-      : `${searchText}, India`;
-    router.push(
-      `/locations/${destinationSlug(searchText)}?q=${encodeURIComponent(destination)}`,
-    );
+    router.push(`/assistant?destination=${encodeURIComponent(searchText)}`);
   }
 
   return (
@@ -33,8 +27,8 @@ export function LocationSearch() {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          aria-label="Search a destination in India"
-          placeholder="Try Hampi, Ajanta Caves, Kaziranga, or Goa"
+          aria-label="Search any destination"
+          placeholder="Try Jaipur, India or Paris, France"
           className="h-11 min-w-0 flex-1 rounded-xl border border-[#e8e5dc] bg-white px-3.5 text-[12px] text-[#343f36] outline-none transition placeholder:text-[#969d94] focus:border-[#c4d2be] focus:ring-2 focus:ring-[#56745d]/10 sm:border-0 sm:bg-transparent sm:px-1 sm:focus:ring-0"
         />
         <button
@@ -46,8 +40,8 @@ export function LocationSearch() {
         </button>
       </form>
       <p className="mt-2 px-1 text-[10px] leading-5 text-[#85889b]">
-        Search any Indian city, landmark, temple, park, or region. Results use
-        live Geoapify/OpenStreetMap data; coverage varies by area.
+        Search any city, landmark, park, or region worldwide. Include the
+        country to narrow results. Live coverage varies by area.
       </p>
     </div>
   );

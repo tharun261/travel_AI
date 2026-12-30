@@ -332,15 +332,12 @@ export function TravelAssistant({
   const [chatError, setChatError] = useState<string | null>(null);
   const messagesEnd = useRef<HTMLDivElement>(null);
   const initialSearchStarted = useRef(false);
-  const hasCurrentPlaces =
-    Boolean(placeResults) && activeDestination === destination.trim();
 
   const searchPlaces = useCallback(async (query: string) => {
     setPlacesLoading(true);
     setPlacesError(null);
     setPlaceResults(null);
     setActiveDestination("");
-    setMessages([]);
     const params = new URLSearchParams({
       destination: query,
       radius_km: String(radiusKm),
@@ -352,10 +349,12 @@ export function TravelAssistant({
       );
       setPlaceResults(results);
       setActiveDestination(query);
+      return results;
     } catch (error) {
       setPlacesError(
         error instanceof Error ? error.message : "Could not load nearby places.",
       );
+      return null;
     } finally {
       setPlacesLoading(false);
     }
@@ -375,73 +374,85 @@ export function TravelAssistant({
   function handleDestinationSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = destination.trim();
-    if (query) void searchPlaces(query);
+    if (query) {
+      setMessages([]);
+      setChatError(null);
+      void searchPlaces(query);
+    }
   }
 
   async function handleMessageSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
-    if (!text || sending || !placeResults || !hasCurrentPlaces) return;
+    const query = destination.trim();
+    if (!text || sending || placesLoading || !query) return;
 
     setMessages((current) => [...current, { role: "traveler", text }]);
     setQuestion("");
     setChatError(null);
     setSending(true);
 
-    const nearby = placeResults.nearby;
-    const isHotelQuestion = /\b(hotel|stay|accommodation|resort|hostel)\b/i.test(text);
-    const isFoodQuestion = /\b(food|eat|restaurant|cafe|coffee|meal|dining)\b/i.test(text);
-    const grouped = [
-      ...nearby.attractions.map((place) => ({
-        category: attractionContextCategory(place),
-        place,
-      })),
-      ...nearby.rest_stops.map((place) => ({
-        category: placeContextCategory(place),
-        place,
-      })),
-      ...nearby.hotels.map((place) => ({ category: "hotel", place })),
-    ];
-    const ordered = isHotelQuestion
-      ? [...grouped.filter((item) => item.category === "hotel"), ...grouped.filter((item) => item.category !== "hotel")]
-      : isFoodQuestion
-        ? [...grouped.filter((item) => ["restaurant", "cafe"].includes(item.category)), ...grouped]
-        : grouped;
-    const seenIds = new Set<string>();
-    const context = ordered
-      .filter(({ place }) => {
-        if (seenIds.has(place.place_id)) return false;
-        seenIds.add(place.place_id);
-        return true;
-      })
-      .slice(0, 20)
-      .map(({ category, place }) => ({
-        place_id: place.place_id,
-        name: place.name,
-        category,
-        address: place.address ?? undefined,
-        rating: place.rating ?? undefined,
-        user_rating_count: place.user_rating_count ?? undefined,
-        website_uri: place.website_uri ?? undefined,
-        google_maps_uri: place.google_maps_uri ?? undefined,
-        map_uri: place.map_uri ?? undefined,
-        national_phone_number: place.national_phone_number ?? undefined,
-        location: place.location ?? undefined,
-        price_level: place.price_level ?? undefined,
-        editorial_summary: place.editorial_summary ?? undefined,
-        dining_features: place.dining_features ?? [],
-        types: place.types.slice(0, 12),
-        distance_meters: place.distance_meters ?? undefined,
-        opening_hours: place.opening_hours ?? undefined,
-      }));
-
     try {
+      const currentResults =
+        placeResults && activeDestination === query
+          ? placeResults
+          : await searchPlaces(query);
+      if (!currentResults) {
+        throw new Error("Nearby listings could not be loaded. Check the destination and try again.");
+      }
+
+      const nearby = currentResults.nearby;
+      const isHotelQuestion = /\b(hotel|stay|accommodation|resort|hostel)\b/i.test(text);
+      const isFoodQuestion = /\b(food|eat|restaurant|cafe|coffee|meal|dining)\b/i.test(text);
+      const grouped = [
+        ...nearby.attractions.map((place) => ({
+          category: attractionContextCategory(place),
+          place,
+        })),
+        ...nearby.rest_stops.map((place) => ({
+          category: placeContextCategory(place),
+          place,
+        })),
+        ...nearby.hotels.map((place) => ({ category: "hotel", place })),
+      ];
+      const ordered = isHotelQuestion
+        ? [...grouped.filter((item) => item.category === "hotel"), ...grouped.filter((item) => item.category !== "hotel")]
+        : isFoodQuestion
+          ? [...grouped.filter((item) => ["restaurant", "cafe"].includes(item.category)), ...grouped]
+          : grouped;
+      const seenIds = new Set<string>();
+      const context = ordered
+        .filter(({ place }) => {
+          if (seenIds.has(place.place_id)) return false;
+          seenIds.add(place.place_id);
+          return true;
+        })
+        .slice(0, 20)
+        .map(({ category, place }) => ({
+          place_id: place.place_id,
+          name: place.name,
+          category,
+          address: place.address ?? undefined,
+          rating: place.rating ?? undefined,
+          user_rating_count: place.user_rating_count ?? undefined,
+          website_uri: place.website_uri ?? undefined,
+          google_maps_uri: place.google_maps_uri ?? undefined,
+          map_uri: place.map_uri ?? undefined,
+          national_phone_number: place.national_phone_number ?? undefined,
+          location: place.location ?? undefined,
+          price_level: place.price_level ?? undefined,
+          editorial_summary: place.editorial_summary ?? undefined,
+          dining_features: place.dining_features ?? [],
+          types: place.types.slice(0, 12),
+          distance_meters: place.distance_meters ?? undefined,
+          opening_hours: place.opening_hours ?? undefined,
+        }));
       const result = await requestBackend<ChatApiResponse>("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
-          destination: activeDestination,
+          destination: query,
           context,
         }),
       });
@@ -451,8 +462,8 @@ export function TravelAssistant({
           role: "assistant",
           text: result.reply,
           places: result.recommended_places,
-          destination: activeDestination,
-          center: placeResults.destination.location,
+          destination: query,
+          center: currentResults.destination.location,
         },
       ]);
     } catch (error) {
@@ -646,14 +657,20 @@ export function TravelAssistant({
             <input
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
-              placeholder={hasCurrentPlaces ? "Ask about places nearby…" : "Set a destination to start chatting"}
+              placeholder={
+                placesLoading
+                  ? "Loading nearby places…"
+                  : destination.trim()
+                    ? "Ask about places nearby…"
+                    : "Enter a destination to start chatting"
+              }
               aria-label="Ask the travel assistant"
-              disabled={!hasCurrentPlaces || sending}
+              disabled={!destination.trim() || placesLoading || sending}
               className="h-11 min-w-0 flex-1 rounded-xl border border-[#e6e8df] px-3.5 text-[11px] outline-none focus:border-[#9db3a0] disabled:bg-[#f6f7f4]"
             />
             <button
               type="submit"
-              disabled={!hasCurrentPlaces || sending || !question.trim()}
+              disabled={!destination.trim() || placesLoading || sending || !question.trim()}
               aria-label="Send message"
               className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#355e4d] text-white transition hover:bg-[#294b3d] disabled:cursor-not-allowed disabled:opacity-45"
             >
