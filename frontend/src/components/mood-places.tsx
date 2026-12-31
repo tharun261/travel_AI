@@ -127,7 +127,7 @@ export function MoodPlaces({ destination, moods }: MoodPlacesProps) {
               onChange={(event) => setRadiusKm(Number(event.target.value))}
               className="h-8 rounded-lg border border-[#e7e7ef] bg-white px-2 text-[10px] font-semibold text-[#5f6178] outline-none focus:border-[#bdb7ff]"
             >
-              {[10, 25, 50].map((radius) => (
+              {[10, 25, 50, 100].map((radius) => (
                 <option key={radius} value={radius}>
                   {radius} km
                 </option>

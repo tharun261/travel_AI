@@ -248,13 +248,15 @@ export function MapPreview({
         if (!leafletMap.current) {
           leafletMap.current = L.map(mapElement.current, {
             scrollWheelZoom: false,
+            attributionControl: false,
           }).setView(point, 14);
+          L.control.attribution({ prefix: false }).addTo(leafletMap.current);
           const tiles = L.tileLayer(
             `https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(geoapifyKey)}`,
             {
               maxZoom: 20,
               attribution:
-                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://www.geoapify.com/">Geoapify</a>',
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://www.geoapify.com/">Geoapify</a>',
             },
           );
           tiles.on("tileerror", () => {

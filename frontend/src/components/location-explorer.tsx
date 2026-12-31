@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   Bot,
   Bus,
@@ -506,7 +505,7 @@ export function LocationExplorer({
                 aria-label="Nearby search radius in kilometers"
                 className="mx-1.5 rounded-lg border border-[#e7e7ef] bg-white px-2 py-1 text-[10px] font-semibold text-[#5f6178] outline-none focus:border-[#bdb7ff]"
               >
-                {[1, 5, 10, 25, 50].map((radius) => (
+                {[1, 5, 10, 25, 50, 100].map((radius) => (
                   <option key={radius} value={radius}>
                     {radius} km
                   </option>
@@ -621,11 +620,6 @@ export function LocationExplorer({
               </p>
             )}
           </div>
-          {placeResults?.restaurant_data_note && (
-            <p className="mt-4 rounded-xl border border-[#ece9d8] bg-[#fffcf2] px-3 py-2.5 text-[10px] leading-5 text-[#77704f]">
-              {placeResults.restaurant_data_note}
-            </p>
-          )}
         </section>
 
         <section className="mt-12 rounded-[24px] border border-[#e9eaf2] bg-white/85 p-5 shadow-[0_12px_35px_rgba(40,42,78,0.05)] sm:p-7" aria-labelledby="india-discovery-heading">
@@ -959,11 +953,10 @@ export function LocationExplorer({
         </section>
 
         <Link
-          href="/explore"
+          href="/"
           className="mx-auto mt-8 flex w-fit items-center gap-2 text-[11px] font-semibold text-[#56745d] transition hover:gap-3"
         >
-          <ArrowRight size={14} className="rotate-180" /> Back to all destinations
-          <ArrowRight size={13} />
+          <ArrowUpRight size={14} className="-rotate-135" /> Back to home
         </Link>
       </div>
     </main>

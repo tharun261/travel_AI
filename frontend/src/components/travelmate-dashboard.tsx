@@ -45,7 +45,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  features,
   tripPreferences,
 } from "@/lib/travel-data";
 import {
@@ -57,11 +56,7 @@ import { saveTrip } from "@/lib/trip-storage";
 import { SiteHeader } from "@/components/site-header";
 import {
   FadeIn,
-  StaggerContainer,
-  StaggerItem,
 } from "@/components/scroll-motion";
-import { LocationSearch } from "@/components/location-search";
-import { MoodPlaces } from "@/components/mood-places";
 
 export function TravelMateDashboard({
   view = "home",
@@ -516,62 +511,6 @@ export function TravelMateDashboard({
 
         {view === "home" && (
           <>
-        <section className="mt-14 sm:mt-[72px]" aria-labelledby="features-heading">
-          <div className="mb-6 flex items-end justify-between gap-3">
-            <div>
-              <p className="section-eyebrow">A BETTER WAY TO GET AWAY</p>
-              <h2 id="features-heading" className="section-title mt-2">
-                Thoughtful travel, made easy
-              </h2>
-            </div>
-            <span className="hidden items-center gap-1.5 pb-1 text-[11px] font-semibold text-[#777a90] sm:flex">
-              Made for your kind of trip <Sparkles size={13} className="text-[#7569e8]" />
-            </span>
-          </div>
-          <StaggerContainer className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {features.map(({ title, description, icon: Icon, tone }) => (
-              <StaggerItem key={title} className="h-full">
-                <Card className="group h-full rounded-[18px] border-[#e9e6de] bg-white/90 transition duration-300 hover:-translate-y-1.5 hover:border-[#c4d3bf] hover:shadow-[0_16px_36px_rgba(67,96,72,0.12)]">
-                  <CardContent className="p-5">
-                    <span className={`feature-icon feature-${tone}`}>
-                      <Icon size={19} strokeWidth={1.9} />
-                    </span>
-                    <h3 className="mt-4 text-[13px] font-bold tracking-[-0.02em] text-[#2c2d45]">
-                      {title}
-                    </h3>
-                    <p className="section-subtitle mt-1.5 text-[11px] text-[#85889b]">
-                      {description}
-                    </p>
-                  </CardContent>
-                </Card>
-              </StaggerItem>
-            ))}
-          </StaggerContainer>
-        </section>
-
-        <section id="explore" className="mt-14 scroll-mt-24 sm:mt-[72px]">
-          <div className="mb-6 flex items-end justify-between gap-3">
-            <div>
-              <p className="section-eyebrow">A LITTLE INSPIRATION</p>
-              <h2 className="section-title mt-2">Places you might fall for</h2>
-              <p className="section-subtitle mt-1.5 text-[12px] text-[#878a9e]">
-                Live places around {destination.trim() || "your destination"}, picked
-                for {preferences.length ? preferences.join(", ") : "your mood"}.
-              </p>
-            </div>
-            <Link
-              href="/explore"
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6258df] transition hover:gap-2"
-            >
-              Explore all <ArrowRight size={14} />
-            </Link>
-          </div>
-          <LocationSearch />
-          <FadeIn>
-            <MoodPlaces destination={destination} moods={preferences} />
-          </FadeIn>
-        </section>
-
         <section
           id="ai-assistant"
           className="relative mt-14 overflow-hidden rounded-[24px] bg-[#2f493c] px-6 py-7 text-white sm:mt-[72px] sm:px-9 sm:py-8"

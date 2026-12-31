@@ -1,5 +1,6 @@
 import asyncio
 import math
+import re
 from typing import Any
 
 import httpx
@@ -75,7 +76,13 @@ class GeoapifyPlacesService:
                 radius_meters=radius_km * 1000,
             )
             for category, categories in NEARBY_CATEGORIES.items()
+            if category != "attractions" or radius_km <= 25
         }
+        if radius_km > 25:
+            nearby_coroutines["attractions"] = self._search_regional_attractions(
+                center.location,
+                radius_km * 1000,
+            )
         if self.settings.google_maps_api_key.strip():
             nearby_coroutines["google_restaurants"] = (
                 self._search_google_restaurants(
@@ -83,6 +90,10 @@ class GeoapifyPlacesService:
                     radius_km * 1000,
                 )
             )
+        nearby_coroutines["wikipedia_landmarks"] = self._search_wikipedia_landmarks(
+            center.location,
+            radius_km * 1000,
+        )
         if include_india_discovery:
             nearby_coroutines["india_discovery"] = self._search_india(india_query)
 
@@ -101,6 +112,15 @@ class GeoapifyPlacesService:
                 "Restaurant ratings, price levels, opening hours, and service "
                 "features require GOOGLE_MAPS_API_KEY. Current listings use "
                 "Geoapify data."
+            )
+        wiki_places = grouped.pop("wikipedia_landmarks", [])
+        grouped["attractions"] = _merge_wikipedia_attractions(
+            grouped["attractions"],
+            wiki_places,
+        )
+        if radius_km > 25:
+            grouped["attractions"] = _spread_places_by_distance(
+                grouped["attractions"]
             )
         nearby = NearbyPlaces(
             attractions=grouped["attractions"],
@@ -385,7 +405,7 @@ class GeoapifyPlacesService:
                     f"circle:{center.longitude},{center.latitude},{radius_meters}"
                 ),
                 "bias": f"proximity:{center.longitude},{center.latitude}",
-                "limit": 20,
+                "limit": 50,
                 "apiKey": self.settings.geoapify_api_key,
             },
         )
@@ -394,7 +414,148 @@ class GeoapifyPlacesService:
             self._place_from_feature(feature, center=center)
             for feature in payload.get("features", [])
             if _has_display_name(feature)
+            and not _is_low_quality_place_name(
+                next(
+                    (
+                        value.strip()
+                        for value in (
+                            feature.get("properties", {}).get("name"),
+                            feature.get("properties", {}).get("address_line1"),
+                            feature.get("properties", {}).get("address_line2"),
+                        )
+                        if isinstance(value, str) and value.strip()
+                    ),
+                    "",
+                )
+            )
         ]
+
+    async def _search_regional_attractions(
+        self,
+        center: Coordinates,
+        radius_meters: float,
+    ) -> list[Place]:
+        tile_radius = radius_meters * 0.65
+        tile_centers = [center]
+        for bearing_degrees in range(0, 360, 45):
+            bearing = math.radians(bearing_degrees)
+            latitude_offset = (
+                radius_meters * 0.5 * math.cos(bearing) / 111_320
+            )
+            longitude_scale = max(
+                math.cos(math.radians(center.latitude)),
+                0.01,
+            )
+            longitude_offset = (
+                radius_meters * 0.5 * math.sin(bearing)
+                / (111_320 * longitude_scale)
+            )
+            tile_centers.append(
+                Coordinates(
+                    latitude=center.latitude + latitude_offset,
+                    longitude=center.longitude + longitude_offset,
+                )
+            )
+
+        tile_results = await asyncio.gather(
+            *(
+                self._search_nearby(
+                    categories=NEARBY_CATEGORIES["attractions"],
+                    center=tile_center,
+                    radius_meters=tile_radius,
+                )
+                for tile_center in tile_centers
+            )
+        )
+        merged: list[Place] = []
+        seen_ids: set[str] = set()
+        seen_names: set[str] = set()
+        for places in tile_results:
+            for place in places:
+                if place.location is None:
+                    continue
+                distance = round(_distance_meters(center, place.location))
+                if distance > radius_meters:
+                    continue
+                normalized_name = _normalized_place_name(place.name)
+                if place.place_id in seen_ids or normalized_name in seen_names:
+                    continue
+                seen_ids.add(place.place_id)
+                seen_names.add(normalized_name)
+                merged.append(
+                    place.model_copy(update={"distance_meters": distance})
+                )
+        return _spread_places_by_distance(merged)
+
+    async def _search_wikipedia_landmarks(
+        self,
+        center: Coordinates,
+        radius_meters: float,
+    ) -> list[Place]:
+        radius = min(max(int(radius_meters), 1), 10_000)
+        try:
+            response = await self.client.get(
+                "https://en.wikipedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "list": "geosearch",
+                    "gscoord": f"{center.latitude}|{center.longitude}",
+                    "gsradius": radius,
+                    "gslimit": 50,
+                    "gsnamespace": 0,
+                    "gsprop": "type|name|dim",
+                    "format": "json",
+                    "origin": "*",
+                },
+                timeout=15.0,
+            )
+        except (httpx.TimeoutException, httpx.RequestError):
+            return []
+        if not response.is_success:
+            return []
+        payload = response.json()
+        pages = (
+            payload.get("query", {}).get("geosearch", [])
+            if isinstance(payload, dict)
+            else []
+        )
+        places: list[Place] = []
+        seen_names: set[str] = set()
+        for page in pages:
+            if not isinstance(page, dict):
+                continue
+            title = page.get("title")
+            latitude = page.get("lat")
+            longitude = page.get("lon")
+            distance = page.get("dist")
+            if not isinstance(title, str) or not title.strip():
+                continue
+            if _is_low_quality_place_name(title):
+                continue
+            name_key = title.strip().casefold()
+            if name_key in seen_names:
+                continue
+            seen_names.add(name_key)
+            if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
+                continue
+            places.append(
+                Place(
+                    place_id=f"wikipedia-{int(page.get('pageid', 0)) or name_key}",
+                    name=title.strip(),
+                    editorial_summary="Wikipedia-listed place near the destination",
+                    location=Coordinates(
+                        latitude=float(latitude),
+                        longitude=float(longitude),
+                    ),
+                    types=["tourism.attraction"],
+                    distance_meters=(
+                        int(distance)
+                        if isinstance(distance, (int, float))
+                        else None
+                    ),
+                )
+            )
+        return places[:50]
 
     async def _search_india(self, query: str) -> list[Place]:
         response = await self._get(
@@ -597,8 +758,60 @@ def _merge_restaurant_results(
     return merged
 
 
+def _merge_wikipedia_attractions(
+    geoapify_places: list[Place],
+    wikipedia_places: list[Place],
+) -> list[Place]:
+    merged = list(wikipedia_places)
+    known_names = {
+        _normalized_place_name(place.name)
+        for place in wikipedia_places
+    }
+    merged.extend(
+        place
+        for place in geoapify_places
+        if _normalized_place_name(place.name) not in known_names
+    )
+    return merged[:100]
+
+
+def _spread_places_by_distance(places: list[Place]) -> list[Place]:
+    distance_bands: dict[int, list[Place]] = {}
+    for place in places:
+        band = (place.distance_meters or 0) // 10_000
+        distance_bands.setdefault(band, []).append(place)
+    for band_places in distance_bands.values():
+        band_places.sort(key=lambda place: place.name.casefold())
+
+    spread: list[Place] = []
+    while distance_bands:
+        for band in sorted(distance_bands):
+            band_places = distance_bands[band]
+            spread.append(band_places.pop(0))
+            if not band_places:
+                del distance_bands[band]
+                break
+    return spread
+
+
 def _normalized_place_name(name: str) -> str:
     return "".join(character for character in name.casefold() if character.isalnum())
+
+
+def _is_low_quality_place_name(name: str) -> bool:
+    normalized = name.casefold().strip()
+    if not normalized:
+        return True
+    if len(normalized) <= 2:
+        return True
+    if re.search(
+        r"\b(?:road|street|highway|zone|district|postcode|pin code)\b",
+        normalized,
+    ):
+        return True
+    if re.search(r"(?:^|\s)-?\s*\d{5,6}$", normalized):
+        return True
+    return False
 
 
 def _place_from_geocoding_result(result: dict[str, Any]) -> Place | None:

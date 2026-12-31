@@ -19,6 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { MapPreview } from "@/components/map-preview";
 import {
+  FadeIn,
+  StaggerContainer,
+  StaggerItem,
+} from "@/components/scroll-motion";
+import {
   requestBackend,
   type PlaceSearchResponse,
   type PlaceSummary,
@@ -40,13 +45,13 @@ function TripPlaceCard({
           <Icon size={15} />
         </span>
         <div className="min-w-0">
-          <h4 className="text-[11px] font-semibold text-[#3d463f]">
+          <h4 className="text-[14px] font-semibold text-[#303b32]">
             {place.name}
           </h4>
-          <p className="mt-1 text-[10px] leading-4 text-[#777f76]">
+          <p className="mt-1 text-[12px] leading-5 text-[#657267]">
             {place.address || "Address unavailable"}
           </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#68736a]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#596b5d]">
             {place.rating == null ? (
               <span>Rating unavailable</span>
             ) : (
@@ -72,17 +77,17 @@ function TripPlaceCard({
             )}
           </div>
           {place.editorial_summary && (
-            <p className="mt-2 text-[10px] leading-4 text-[#777f76]">
+            <p className="mt-2 text-[12px] leading-5 text-[#657267]">
               {place.editorial_summary}
             </p>
           )}
           {(place.dining_features?.length ?? 0) > 0 && (
-            <p className="mt-1.5 text-[10px] leading-4 text-[#68736a]">
+            <p className="mt-1.5 text-[12px] leading-5 text-[#596b5d]">
               {place.dining_features?.join(" · ")}
             </p>
           )}
           {place.opening_hours && (
-            <details className="mt-2 text-[10px] text-[#68736a]">
+            <details className="mt-2 text-[12px] text-[#596b5d]">
               <summary className="cursor-pointer font-semibold">
                 Listed opening hours
               </summary>
@@ -95,7 +100,7 @@ function TripPlaceCard({
             {place.national_phone_number && (
               <a
                 href={`tel:${place.national_phone_number}`}
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#557460] hover:underline"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
               >
                 <Phone size={10} /> Call
               </a>
@@ -105,7 +110,7 @@ function TripPlaceCard({
                 href={place.google_maps_uri || place.map_uri || undefined}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#557460] hover:underline"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
               >
                 Map <ExternalLink size={10} />
               </a>
@@ -115,7 +120,7 @@ function TripPlaceCard({
                 href={place.website_uri}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#557460] hover:underline"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
               >
                 Website <ExternalLink size={10} />
               </a>
@@ -259,13 +264,13 @@ function SavedTripNearby({
         </h3>
       </div>
       {loading ? (
-        <p className="rounded-xl bg-[#fafaf7] px-4 py-3 text-[11px] text-[#777f76]">
+        <p className="rounded-xl bg-[#fafaf7] px-4 py-3 text-[12px] text-[#657267]">
           Finding nearby places…
         </p>
       ) : error ? (
         <p
           role="alert"
-          className="rounded-xl border border-[#ecd8d2] bg-[#fff9f6] px-4 py-3 text-[11px] text-[#9a5147]"
+          className="rounded-xl border border-[#ecd8d2] bg-[#fff9f6] px-4 py-3 text-[12px] text-[#9a5147]"
         >
           {error}
         </p>
@@ -281,20 +286,20 @@ function SavedTripNearby({
             heightClassName="h-[300px]"
           />
           {routeLoading ? (
-            <p className="mt-2 text-[10px] text-[#777f76]">
+            <p className="mt-2 text-[12px] text-[#657267]">
               Loading the driving route from {origin}…
             </p>
           ) : routeError ? (
             <p
               role="alert"
-              className="mt-2 text-[10px] text-[#9a5147]"
+              className="mt-2 text-[12px] text-[#9a5147]"
             >
               Driving route unavailable: {routeError}
             </p>
           ) : null}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <section aria-label={`Restaurants near ${destination}`}>
-              <h4 className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3d463f]">
+              <h4 className="mb-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#303b32]">
                 <Utensils size={13} /> Restaurants & cafes
               </h4>
               {restaurants.length ? (
@@ -308,13 +313,13 @@ function SavedTripNearby({
                   ))}
                 </div>
               ) : (
-                <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[10px] text-[#777f76]">
+                <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[12px] text-[#657267]">
                   No restaurant listings were found nearby.
                 </p>
               )}
             </section>
             <section aria-label={`Hotels near ${destination}`}>
-              <h4 className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3d463f]">
+              <h4 className="mb-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#303b32]">
                 <Hotel size={13} /> Nearby hotels
               </h4>
               {hotels.length ? (
@@ -328,16 +333,16 @@ function SavedTripNearby({
                   ))}
                 </div>
               ) : (
-                <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[10px] text-[#777f76]">
+                <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[12px] text-[#657267]">
                   No hotel listings were found nearby.
                 </p>
               )}
             </section>
           </div>
-          <p className="mt-3 text-[10px] leading-4 text-[#858b82]">
-            {results.restaurant_data_note} Room availability and prices are not
-            checked. Listed hours and service options can change; confirm with
-            the restaurant before visiting.
+          <p className="mt-3 text-[12px] leading-5 text-[#657267]">
+            Room availability and prices are not checked. Listed hours and
+            service options can change; confirm with the restaurant before
+            visiting.
           </p>
         </>
       ) : null}
@@ -369,29 +374,31 @@ export default function MyTripsPage() {
   return (
     <main className="ambient-background min-h-screen">
       <SiteHeader />
-      <div className="mx-auto max-w-[1000px] px-5 pb-16 pt-9 sm:px-8 sm:pt-12">
-        <p className="section-eyebrow">YOUR TRAVEL NOTES</p>
-        <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-[32px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[42px]">
-              My Trips
-            </h1>
-            <p className="mt-2 max-w-[620px] text-[13px] leading-6 text-[#777f76]">
-              Itineraries you’ve generated are saved in this browser so you can
-              come back to them later.
-            </p>
+      <div className="mx-auto max-w-[1080px] px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
+        <FadeIn>
+          <p className="section-eyebrow">YOUR TRAVEL NOTES</p>
+          <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <h1 className="text-[36px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[48px]">
+                My Trips
+              </h1>
+              <p className="mt-2 max-w-[620px] text-[15px] leading-7 text-[#657267]">
+                Your saved itineraries are ready whenever you want to revisit
+                the details or pick up planning.
+              </p>
+            </div>
+            <Link
+              href="/plan"
+              className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[13px] font-semibold text-white shadow-[0_8px_18px_rgba(53,94,77,0.16)] transition hover:-translate-y-0.5 hover:bg-[#294b3d]"
+            >
+              Plan another trip <ArrowRight size={15} />
+            </Link>
           </div>
-          <Link
-            href="/plan"
-            className="inline-flex h-10 w-fit items-center gap-2 rounded-xl bg-[#355e4d] px-4 text-[11px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#294b3d]"
-          >
-            Plan another trip <ArrowRight size={14} />
-          </Link>
-        </div>
+        </FadeIn>
 
         {storageError && (
           <p
-            className="mt-5 rounded-xl border border-[#ecd8d2] bg-[#fff9f6] px-4 py-3 text-[11px] text-[#9a5147]"
+            className="mt-5 rounded-xl border border-[#ecd8d2] bg-[#fff9f6] px-4 py-3 text-[13px] text-[#894d42]"
             role="alert"
           >
             {storageError}
@@ -399,45 +406,47 @@ export default function MyTripsPage() {
         )}
 
         {trips.length === 0 ? (
-          <section className="mt-8 rounded-[24px] border border-[#e7e5dd] bg-white/85 px-6 py-12 text-center shadow-[0_12px_34px_rgba(43,55,43,0.05)]">
+          <FadeIn>
+          <section className="mt-8 rounded-[24px] border border-[#e2e8de] bg-white/90 px-6 py-14 text-center shadow-[0_16px_40px_rgba(43,55,43,0.07)]">
             <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#edf2e9] text-[#56745d]">
               <MapPin size={22} />
             </span>
-            <h2 className="mt-4 text-[17px] font-semibold text-[#303b32]">
+            <h2 className="mt-4 text-[21px] font-semibold text-[#303b32]">
               Your next trip starts here
             </h2>
-            <p className="mx-auto mt-2 max-w-[400px] text-[12px] leading-5 text-[#777f76]">
+            <p className="mx-auto mt-2 max-w-[440px] text-[14px] leading-6 text-[#657267]">
               Generate a personalized plan and it will be saved here on this
               device.
             </p>
             <Link
               href="/plan"
-              className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-[#355e4d] px-4 text-[11px] font-semibold text-white transition hover:bg-[#294b3d]"
+              className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[13px] font-semibold text-white transition hover:bg-[#294b3d]"
             >
               Start planning <ArrowRight size={14} />
             </Link>
           </section>
+          </FadeIn>
         ) : (
-          <div className="mt-8 space-y-4">
+          <StaggerContainer className="mt-8 space-y-5">
             {trips.map((trip) => (
+              <StaggerItem key={trip.id} className="h-full">
               <Card
-                key={trip.id}
-                className="overflow-hidden rounded-[22px] border-[#e7e5dd] bg-white/90 shadow-[0_12px_34px_rgba(43,55,43,0.05)]"
+                className="overflow-hidden rounded-[24px] border-[#e2e8de] bg-white/92 shadow-[0_14px_38px_rgba(43,55,43,0.07)]"
               >
-                <CardContent className="p-5 sm:p-6">
+                <CardContent className="p-5 sm:p-7">
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div className="min-w-0">
                       <p className="section-eyebrow">
                         {trip.request.destination} · {trip.request.duration_days}{" "}
                         {trip.request.duration_days === 1 ? "DAY" : "DAYS"}
                       </p>
-                      <h2 className="mt-1 text-[19px] font-semibold tracking-[-0.03em] text-[#303b32]">
+                      <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-[#303b32]">
                         {trip.response.itinerary.title}
                       </h2>
-                      <p className="mt-2 max-w-[700px] text-[12px] leading-5 text-[#737b72]">
+                      <p className="mt-2 max-w-[700px] text-[14px] leading-6 text-[#657267]">
                         {trip.response.itinerary.overview}
                       </p>
-                      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[10px] font-medium text-[#68736a]">
+                      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12px] font-medium text-[#596b5d]">
                         <span className="inline-flex items-center gap-1.5">
                           <MapPin size={12} /> {trip.request.origin} to{" "}
                           {trip.request.destination}
@@ -457,7 +466,7 @@ export default function MyTripsPage() {
                       variant="outline"
                       onClick={() => deleteTrip(trip.id)}
                       aria-label={`Remove ${trip.request.destination} trip`}
-                      className="h-9 w-fit shrink-0 rounded-lg border-[#e8dfd9] text-[#9a5147] hover:bg-[#fff7f4]"
+                      className="h-10 w-fit shrink-0 rounded-lg border-[#e8dfd9] text-[13px] text-[#894d42] hover:bg-[#fff7f4]"
                     >
                       <Trash2 size={14} /> Remove
                     </Button>
@@ -467,15 +476,15 @@ export default function MyTripsPage() {
                     {trip.response.itinerary.days.map((day) => (
                       <article
                         key={`${trip.id}-${day.day}`}
-                        className="rounded-xl border border-[#ecebe4] bg-[#fafaf7] p-3.5"
+                        className="rounded-xl border border-[#e5e9e1] bg-[#f7f9f5] p-4"
                       >
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#718a68]">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#56745d]">
                           Day {day.day}
                         </p>
-                        <h3 className="mt-1 text-[12px] font-semibold text-[#3d463f]">
+                        <h3 className="mt-1 text-[14px] font-semibold text-[#303b32]">
                           {day.title}
                         </h3>
-                        <p className="mt-1 text-[10px] leading-4 text-[#777f76]">
+                        <p className="mt-1 text-[12px] leading-5 text-[#657267]">
                           {day.activities.map((activity) => activity.name).join(" · ")}
                         </p>
                       </article>
@@ -487,8 +496,9 @@ export default function MyTripsPage() {
                   />
                 </CardContent>
               </Card>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerContainer>
         )}
       </div>
     </main>

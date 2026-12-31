@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { MapPreview } from "@/components/map-preview";
+import { FadeIn } from "@/components/scroll-motion";
 import { SiteHeader } from "@/components/site-header";
 import {
   requestBackend,
@@ -36,6 +37,26 @@ type WikimediaImage = {
   artist: string | null;
 };
 
+type PlaceCardData = {
+  place_id: string | null;
+  name: string;
+  category?: string | null;
+  address?: string | null;
+  rating?: number | null;
+  user_rating_count?: number | null;
+  price_level?: string | null;
+  map_uri?: string | null;
+  google_maps_uri?: string | null;
+  website_uri?: string | null;
+  national_phone_number?: string | null;
+  location?: { latitude: number; longitude: number } | null;
+  types: string[];
+  distance_meters?: number | null;
+  editorial_summary?: string | null;
+  opening_hours?: string | null;
+  dining_features?: string[] | null;
+};
+
 function plainText(markup: string | undefined): string | null {
   if (!markup) return null;
   const parsed = new DOMParser().parseFromString(markup, "text/html");
@@ -43,7 +64,7 @@ function plainText(markup: string | undefined): string | null {
 }
 
 async function findLicensedPlaceImage(
-  place: ChatRecommendation,
+  place: PlaceCardData,
   destination: string,
   signal: AbortSignal,
 ): Promise<WikimediaImage | null> {
@@ -130,7 +151,7 @@ async function findLicensedPlaceImage(
 }
 
 function PlaceImage({ place, destination }: {
-  place: ChatRecommendation;
+  place: PlaceCardData;
   destination: string;
 }) {
   const [image, setImage] = useState<WikimediaImage | null>(null);
@@ -158,14 +179,14 @@ function PlaceImage({ place, destination }: {
 
   if (loading) {
     return (
-      <div className="flex h-36 items-center justify-center bg-[#f5f6f2] text-[10px] text-[#777f76]">
+      <div className="flex h-36 items-center justify-center bg-[#f5f6f2] text-[12px] text-[#657267]">
         Looking for a matching licensed photo…
       </div>
     );
   }
   if (!image) {
     return (
-      <div className="flex h-20 items-center justify-center bg-[#f5f6f2] px-4 text-center text-[10px] text-[#777f76]">
+      <div className="flex h-20 items-center justify-center bg-[#f5f6f2] px-4 text-center text-[12px] text-[#657267]">
         No verified place photo was found.
       </div>
     );
@@ -184,7 +205,7 @@ function PlaceImage({ place, destination }: {
           className="h-36 w-full object-cover"
         />
       </a>
-      <figcaption className="px-3 py-2 text-[9px] leading-4 text-[#777f76]">
+      <figcaption className="px-3 py-2 text-[11px] leading-4 text-[#657267]">
         {image.artist ? `Photo: ${image.artist} · ` : ""}
         {image.license} ·{" "}
         <a
@@ -208,25 +229,25 @@ function RecommendationCard({
   destination: string;
 }) {
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e9eaf2] bg-white">
+    <article className="overflow-hidden rounded-2xl border border-[#e2e8de] bg-white">
       <PlaceImage place={place} destination={destination} />
       <div className="p-4">
-        <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#6b60df]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#56745d]">
           {place.category ?? place.types[0]?.replaceAll("_", " ") ?? "Local listing"}
         </p>
-        <h3 className="mt-1 text-[14px] font-bold text-[#303149]">{place.name}</h3>
+        <h3 className="mt-1 text-[15px] font-bold text-[#303b32]">{place.name}</h3>
         {place.editorial_summary && (
-          <p className="mt-2 text-[10px] leading-5 text-[#777a8f]">
+          <p className="mt-2 text-[12px] leading-5 text-[#596b5d]">
             {place.editorial_summary}
           </p>
         )}
         {place.address && (
-          <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-5 text-[#85889b]">
+          <p className="mt-2 flex items-start gap-1.5 text-[12px] leading-5 text-[#657267]">
             <MapPin size={12} className="mt-0.5 shrink-0" />
             {place.address}
           </p>
         )}
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#6f7186]">
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[#596b5d]">
           {place.rating != null ? (
             <span className="inline-flex items-center gap-1">
               <Star size={11} fill="currentColor" className="text-[#e5a938]" />
@@ -251,13 +272,13 @@ function RecommendationCard({
           )}
         </div>
         {place.opening_hours && (
-          <details className="mt-2 text-[10px] text-[#687087]">
+          <details className="mt-2 text-[12px] text-[#596b5d]">
             <summary className="cursor-pointer font-semibold">Listed hours</summary>
             <p className="mt-1 whitespace-pre-line leading-4">{place.opening_hours}</p>
           </details>
         )}
         {place.dining_features.length > 0 && (
-          <p className="mt-2 text-[10px] leading-4 text-[#68736a]">
+          <p className="mt-2 text-[12px] leading-5 text-[#596b5d]">
             {place.dining_features.join(" · ")}
           </p>
         )}
@@ -265,7 +286,7 @@ function RecommendationCard({
           {place.national_phone_number && (
             <a
               href={`tel:${place.national_phone_number}`}
-              className="text-[10px] font-semibold text-[#655bdb] hover:underline"
+              className="text-[12px] font-semibold text-[#355e4d] hover:underline"
             >
               Call
             </a>
@@ -275,7 +296,7 @@ function RecommendationCard({
               href={place.website_uri}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#655bdb] hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
             >
               Website <ExternalLink size={10} />
             </a>
@@ -285,7 +306,7 @@ function RecommendationCard({
               href={place.google_maps_uri ?? place.map_uri ?? undefined}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#655bdb] hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
             >
               Place map <ExternalLink size={10} />
             </a>
@@ -322,10 +343,13 @@ export function TravelAssistant({
 }) {
   const [destination, setDestination] = useState(initialDestination);
   const [activeDestination, setActiveDestination] = useState("");
-  const [radiusKm, setRadiusKm] = useState(10);
+  const [radiusKm, setRadiusKm] = useState(50);
   const [placeResults, setPlaceResults] = useState<PlaceSearchResponse | null>(null);
   const [placesLoading, setPlacesLoading] = useState(false);
   const [placesError, setPlacesError] = useState<string | null>(null);
+  const [discoveryCategory, setDiscoveryCategory] = useState<
+    "all" | "attractions" | "rest_stops" | "hotels" | "transport" | "road_stops"
+  >("all");
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [sending, setSending] = useState(false);
@@ -377,6 +401,7 @@ export function TravelAssistant({
     if (query) {
       setMessages([]);
       setChatError(null);
+      setDiscoveryCategory("all");
       void searchPlaces(query);
     }
   }
@@ -414,6 +439,10 @@ export function TravelAssistant({
           place,
         })),
         ...nearby.hotels.map((place) => ({ category: "hotel", place })),
+        ...nearby.transport.map((place) => ({
+          category: "transport",
+          place,
+        })),
       ];
       const ordered = isHotelQuestion
         ? [...grouped.filter((item) => item.category === "hotel"), ...grouped.filter((item) => item.category !== "hotel")]
@@ -427,7 +456,7 @@ export function TravelAssistant({
           seenIds.add(place.place_id);
           return true;
         })
-        .slice(0, 20)
+        .slice(0, 50)
         .map(({ category, place }) => ({
           place_id: place.place_id,
           name: place.name,
@@ -475,73 +504,278 @@ export function TravelAssistant({
     }
   }
 
+  const discoveryCategories = [
+    {
+      id: "all" as const,
+      label: "All nearby",
+      places: placeResults
+        ? [
+            ...placeResults.nearby.attractions,
+            ...placeResults.nearby.rest_stops,
+            ...placeResults.nearby.hotels,
+            ...placeResults.nearby.transport,
+          ]
+        : [],
+    },
+    {
+      id: "attractions" as const,
+      label: "Tourist spots",
+      places: placeResults?.nearby.attractions ?? [],
+    },
+    {
+      id: "rest_stops" as const,
+      label: "Restaurants",
+      places: placeResults?.nearby.rest_stops ?? [],
+    },
+    {
+      id: "hotels" as const,
+      label: "Hotels",
+      places: placeResults?.nearby.hotels ?? [],
+    },
+    {
+      id: "transport" as const,
+      label: "Transport",
+      places: placeResults?.nearby.transport ?? [],
+    },
+    {
+      id: "road_stops" as const,
+      label: "Rest stops",
+      places: placeResults
+        ? [...placeResults.nearby.rest_stops, ...placeResults.nearby.transport]
+        : [],
+    },
+  ];
+  const selectedDiscoveryPlaces =
+    discoveryCategories.find((category) => category.id === discoveryCategory)?.places
+      ?? [];
+
   return (
-    <main className="ambient-background min-h-screen">
+    <main className="ambient-background assistant-page min-h-screen">
       <SiteHeader />
-      <div className="mx-auto flex min-h-[calc(100vh-76px)] max-w-[980px] flex-col px-4 pb-6 pt-5 sm:px-7">
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mx-auto flex min-h-[calc(100vh-76px)] max-w-[1180px] flex-col px-4 pb-6 pt-5 sm:px-7">
+        <FadeIn direction="up">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex size-11 items-center justify-center rounded-2xl bg-[#eaf1e9] text-[#42694f]">
               <Compass size={21} />
             </span>
             <div>
-              <p className="text-[9px] font-extrabold tracking-[0.15em] text-[#68806b]">
+              <p className="text-[11px] font-extrabold tracking-[0.15em] text-[#56745d]">
                 YOUR TRAVEL MANAGER
               </p>
-              <h1 className="text-[20px] font-bold tracking-[-0.04em] text-[#29382e]">
+              <h1 className="text-[28px] font-bold tracking-[-0.04em] text-[#29382e] sm:text-[32px]">
                 Travel assistant
               </h1>
             </div>
           </div>
-          <p className="text-[10px] text-[#858b82]">
+          <p className="text-[13px] text-[#657267]">
             Recommendations use current nearby listings.
           </p>
         </header>
+        </FadeIn>
 
+        <FadeIn className="mb-5" direction="up">
         <form
           onSubmit={handleDestinationSubmit}
-          className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-[#e7e9e2] bg-white/90 p-3 shadow-sm"
+          className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#e2e8de] bg-white/92 p-4 shadow-[0_12px_30px_rgba(43,55,43,0.06)] sm:p-5"
         >
-          <label className="min-w-[220px] flex-1 text-[9px] font-bold tracking-[0.1em] text-[#6e776d]">
+          <label className="min-w-[220px] flex-1 text-[12px] font-bold tracking-[0.08em] text-[#596b5d]">
             DESTINATION
             <input
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
               placeholder="Enter a destination"
               aria-label="Destination"
-              className="mt-1 h-10 w-full rounded-xl border border-[#e6e8df] px-3 text-[12px] font-medium tracking-normal text-[#303b32] outline-none focus:border-[#9db3a0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[#dfe5dc] bg-white px-3.5 text-[14px] font-medium tracking-normal text-[#303b32] outline-none transition focus:border-[#77947b] focus:ring-4 focus:ring-[#56745d]/10"
             />
           </label>
-          <label className="text-[9px] font-bold tracking-[0.1em] text-[#6e776d]">
+          <label className="text-[12px] font-bold tracking-[0.08em] text-[#596b5d]">
             SEARCH RADIUS
             <select
               value={radiusKm}
               onChange={(event) => setRadiusKm(Number(event.target.value))}
               aria-label="Search radius"
-              className="mt-1 h-10 rounded-xl border border-[#e6e8df] bg-white px-3 text-[11px] font-medium tracking-normal text-[#303b32]"
+              className="mt-1.5 h-11 rounded-xl border border-[#dfe5dc] bg-white px-3.5 text-[13px] font-medium tracking-normal text-[#303b32] outline-none focus:border-[#77947b] focus:ring-4 focus:ring-[#56745d]/10"
             >
-              {[5, 10, 25, 50].map((radius) => (
-                <option key={radius} value={radius}>{radius} km</option>
+              {[
+                { radius: 10, label: "City · 10 km" },
+                { radius: 25, label: "Nearby · 25 km" },
+                { radius: 50, label: "District · 50 km" },
+                { radius: 100, label: "Wide region · 100 km" },
+              ].map(({ radius, label }) => (
+                <option key={radius} value={radius}>{label}</option>
               ))}
             </select>
           </label>
           <button
             type="submit"
             disabled={placesLoading || !destination.trim()}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#355e4d] px-4 text-[10px] font-bold text-white transition hover:bg-[#294b3d] disabled:opacity-50"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[13px] font-bold text-white shadow-[0_8px_18px_rgba(53,94,77,0.16)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] disabled:opacity-50"
           >
             {placesLoading ? <LoaderCircle size={14} className="animate-spin" /> : <MapPin size={14} />}
             Find nearby places
           </button>
         </form>
+        </FadeIn>
 
-        <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-[24px] border border-[#e7e9e2] bg-white/90 shadow-[0_14px_40px_rgba(40,42,78,0.06)]">
-          <div className="flex items-center justify-between border-b border-[#eff0eb] px-4 py-3 sm:px-5">
+        {placeResults && (
+          <FadeIn className="mb-5" direction="up">
+          <section className="rounded-[24px] border border-[#e2e8de] bg-white/92 p-4 shadow-[0_14px_38px_rgba(43,55,43,0.07)] sm:p-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#56745d]">
+                  LIVE NEARBY DISCOVERY
+                </p>
+                <h2 className="mt-1 text-[21px] font-bold text-[#303b32]">
+                  Explore {placeResults.destination.name}
+                </h2>
+              </div>
+              <div className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl bg-[#f4f6f1] p-1">
+                {discoveryCategories.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => setDiscoveryCategory(category.id)}
+                    className={`whitespace-nowrap rounded-lg px-3 py-2 text-[12px] font-bold transition ${
+                      discoveryCategory === category.id
+                        ? "bg-white text-[#355e4d] shadow-sm"
+                          : "text-[#596b5d] hover:text-[#294b3d]"
+                    }`}
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+              <div>
+                {selectedDiscoveryPlaces.length > 0 ? (
+                  <div className="grid max-h-[360px] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {selectedDiscoveryPlaces.slice(0, 12).map((place) => (
+                      <article
+                        key={place.place_id}
+                        className="overflow-hidden rounded-2xl border border-[#e2e8de] bg-white"
+                      >
+                        <PlaceImage place={place} destination={placeResults.destination.name} />
+                        <div className="p-3">
+                          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#56745d]">
+                            {discoveryCategory === "attractions"
+                              ? "Tourist spot"
+                              : discoveryCategory === "rest_stops"
+                                ? "Restaurant"
+                                : discoveryCategory === "hotels"
+                                  ? "Hotel"
+                                  : discoveryCategory === "transport"
+                                    ? "Rest stop or transport"
+                                    : discoveryCategory === "road_stops"
+                                      ? "Rest stop or service"
+                                      : place.types[0]?.replaceAll("_", " ") ?? "Nearby place"}
+                          </p>
+                          <h3 className="mt-1 text-[14px] font-bold text-[#303b32]">
+                            {place.name}
+                          </h3>
+                          {place.address && (
+                            <p className="mt-1 flex items-start gap-1 text-[12px] leading-5 text-[#657267]">
+                              <MapPin size={10} className="mt-0.5 shrink-0" />
+                              {place.address}
+                            </p>
+                          )}
+                          <div className="mt-2 flex flex-wrap gap-2 text-[12px] text-[#596b5d]">
+                            {place.rating != null && (
+                              <span className="inline-flex items-center gap-1">
+                                <Star size={10} fill="currentColor" className="text-[#e5a938]" />
+                                {place.rating.toFixed(1)}
+                              </span>
+                            )}
+                            {place.distance_meters != null && (
+                              <span>
+                                {place.distance_meters < 1000
+                                  ? `${place.distance_meters} m away`
+                                  : `${(place.distance_meters / 1000).toFixed(1)} km away`}
+                              </span>
+                            )}
+                          </div>
+                          {(place.google_maps_uri || place.map_uri) && (
+                            <a
+                              href={place.google_maps_uri ?? place.map_uri ?? undefined}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-2 inline-flex items-center gap-1 text-[12px] font-bold text-[#355e4d]"
+                            >
+                              Open map <ExternalLink size={9} />
+                            </a>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex h-[280px] items-center justify-center rounded-2xl border border-dashed border-[#dfe5dc] bg-[#f7f9f5] px-6 text-center text-[13px] text-[#657267]">
+                    No {discoveryCategory === "all" ? "nearby listings" : discoveryCategory.replace("_", " ")}
+                    {" "}were found within {placeResults.radius_km} km.
+                  </div>
+                )}
+              </div>
+              <MapPreview
+                placeName={placeResults.destination.name}
+                query={placeResults.destination.name}
+                center={placeResults.destination.location}
+                places={selectedDiscoveryPlaces
+                  .filter((place) => place.location)
+                  .slice(0, 20)
+                  .map((place) => ({
+                    name: place.name,
+                    category:
+                      discoveryCategory === "hotels"
+                        ? "Hotel"
+                        : discoveryCategory === "rest_stops"
+                          ? "Restaurant"
+                          : discoveryCategory === "transport"
+                            ? "Transport or rest stop"
+                            : discoveryCategory === "road_stops"
+                              ? "Rest stop or service"
+                              : place.types[0]?.replaceAll("_", " ") ?? "Nearby place",
+                    kind:
+                      place.types.some((type) => type.startsWith("accommodation"))
+                        ? "hotel"
+                        : place.types.some((type) => type.startsWith("catering"))
+                          ? "restaurant"
+                          : place.types.some((type) => type.startsWith("leisure.park"))
+                            ? "park"
+                            : place.types.some((type) =>
+                                type.startsWith("public_transport") || type.startsWith("railway")
+                              )
+                              ? "transport"
+                              : "attraction",
+                    location: place.location,
+                    address: place.address,
+                    rating: place.rating,
+                    userRatingCount: place.user_rating_count,
+                    priceLevel: place.price_level,
+                    openingHours: place.opening_hours,
+                    diningFeatures: place.dining_features ?? [],
+                    phone: place.national_phone_number,
+                    website: place.website_uri,
+                    googleMapsUri: place.google_maps_uri,
+                    mapUri: place.map_uri,
+                    distanceMeters: place.distance_meters,
+                  }))}
+                heightClassName="h-[360px]"
+              />
+            </div>
+          </section>
+          </FadeIn>
+        )}
+
+        <FadeIn className="flex min-h-[480px] flex-1 flex-col" direction="up">
+        <section className="flex min-h-[480px] flex-1 flex-col overflow-hidden rounded-[24px] border border-[#e2e8de] bg-white/92 shadow-[0_16px_40px_rgba(43,55,43,0.08)]">
+          <div className="flex items-center justify-between border-b border-[#e9eee7] px-4 py-4 sm:px-6">
             <div className="flex items-center gap-2">
               <Bot size={16} className="text-[#56745d]" />
-              <span className="text-[11px] font-bold text-[#343c34]">Travel agency manager</span>
+              <span className="text-[14px] font-bold text-[#303b32]">Travel agency manager</span>
             </div>
-            <span className="text-[9px] font-semibold text-[#858b82]">Local Qwen assistant</span>
+            <span className="text-[12px] font-semibold text-[#657267]">Local Qwen assistant</span>
           </div>
 
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5" aria-live="polite">
@@ -550,10 +784,10 @@ export function TravelAssistant({
                 <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#eef4ed] text-[#56745d]">
                   <Bot size={22} />
                 </span>
-                <h2 className="mt-4 text-[16px] font-bold text-[#303b32]">
+                <h2 className="mt-4 text-[20px] font-bold text-[#303b32]">
                   Plan around real places
                 </h2>
-                <p className="mt-2 text-[11px] leading-5 text-[#777f76]">
+                <p className="mt-2 text-[14px] leading-6 text-[#657267]">
                   Set a destination to load nearby listings, then ask for tourist
                   spots or local finds. I will not make up places; maps and
                   matching licensed photos appear with recommendations when available.
@@ -561,8 +795,8 @@ export function TravelAssistant({
               </div>
             )}
             {messages.map((message, index) => (
+              <FadeIn key={`${message.role}-${index}`} direction="up">
               <article
-                key={`${message.role}-${index}`}
                 className={`flex gap-2.5 ${message.role === "traveler" ? "justify-end" : ""}`}
               >
                 {message.role === "assistant" && (
@@ -573,7 +807,7 @@ export function TravelAssistant({
                 <div className={`max-w-[94%] sm:max-w-[85%] ${message.role === "traveler" ? "rounded-2xl rounded-br-md bg-[#355e4d] px-4 py-3 text-white" : "min-w-0 flex-1"}`}>
                   {message.role === "assistant" ? (
                     <>
-                      <p className="rounded-2xl rounded-bl-md bg-[#f4f6f1] px-4 py-3 text-[11px] leading-5 text-[#4c554d]">
+                      <p className="whitespace-pre-line rounded-2xl rounded-bl-md bg-[#f4f6f1] px-4 py-3 text-[14px] leading-6 text-[#3d493f]">
                         {message.text}
                       </p>
                       {(message.places?.length ?? 0) > 0 && message.destination && (
@@ -623,7 +857,7 @@ export function TravelAssistant({
                       )}
                     </>
                   ) : (
-                    <p className="text-[11px] leading-5">{message.text}</p>
+                    <p className="text-[13px] leading-6">{message.text}</p>
                   )}
                 </div>
                 {message.role === "traveler" && (
@@ -632,9 +866,10 @@ export function TravelAssistant({
                   </span>
                 )}
               </article>
+              </FadeIn>
             ))}
             {sending && (
-              <p className="flex items-center gap-2 pl-9 text-[10px] text-[#777f76]">
+              <p className="flex items-center gap-2 pl-9 text-[12px] text-[#657267]">
                 <LoaderCircle size={13} className="animate-spin" />
                 Checking nearby listings…
               </p>
@@ -643,17 +878,11 @@ export function TravelAssistant({
           </div>
 
           {(placesError || chatError) && (
-            <p role="alert" className="border-t border-[#f1dfd7] bg-[#fff9f6] px-4 py-2.5 text-[10px] leading-5 text-[#96564b]">
+            <p role="alert" className="border-t border-[#f1dfd7] bg-[#fff9f6] px-4 py-2.5 text-[12px] leading-5 text-[#96564b]">
               {placesError || chatError}
             </p>
           )}
-          {placeResults && (
-            <p className="border-t border-[#eff0eb] px-4 py-2 text-[9px] text-[#858b82]">
-              {activeDestination} · nearby live listings loaded ·{" "}
-              {placeResults.restaurant_data_note}
-            </p>
-          )}
-          <form onSubmit={handleMessageSubmit} className="flex gap-2 border-t border-[#eff0eb] p-3 sm:p-4">
+          <form onSubmit={handleMessageSubmit} className="flex gap-2 border-t border-[#e9eee7] p-3 sm:p-4">
             <input
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
@@ -666,18 +895,19 @@ export function TravelAssistant({
               }
               aria-label="Ask the travel assistant"
               disabled={!destination.trim() || placesLoading || sending}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-[#e6e8df] px-3.5 text-[11px] outline-none focus:border-[#9db3a0] disabled:bg-[#f6f7f4]"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-[#dfe5dc] px-3.5 text-[14px] outline-none transition focus:border-[#77947b] focus:ring-4 focus:ring-[#56745d]/10 disabled:bg-[#f6f7f4]"
             />
             <button
               type="submit"
               disabled={!destination.trim() || placesLoading || sending || !question.trim()}
               aria-label="Send message"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#355e4d] text-white transition hover:bg-[#294b3d] disabled:cursor-not-allowed disabled:opacity-45"
+              className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#355e4d] text-white shadow-[0_8px_18px_rgba(53,94,77,0.16)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Send size={15} />
             </button>
           </form>
         </section>
+        </FadeIn>
       </div>
     </main>
   );

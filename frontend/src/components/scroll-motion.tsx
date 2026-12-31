@@ -94,7 +94,7 @@ export function ScrollProgress() {
   return (
     <motion.div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-linear-to-r from-[#6366f1] via-[#8b5cf6] to-[#06b6d4]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-linear-to-r from-[#355e4d] via-[#78926d] to-[#d1a96c]"
       style={{ scaleX: shouldReduceMotion ? scrollYProgress : springProgress }}
     />
   );

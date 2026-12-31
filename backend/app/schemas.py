@@ -97,7 +97,7 @@ class ChatContextPlace(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     destination: str = Field(min_length=1, max_length=160)
-    context: list[ChatContextPlace] = Field(default_factory=list, max_length=20)
+    context: list[ChatContextPlace] = Field(default_factory=list, max_length=50)
 
 
 class ChatResponse(BaseModel):
@@ -111,7 +111,7 @@ class ChatDecision(BaseModel):
 
     mode: Literal["local_listings", "general_advice"]
     place_indices: list[int] = Field(max_length=3)
-    general_advice: str = Field(max_length=500)
+    general_advice: str = Field(max_length=1200)
 
 
 class TripPlanRequest(BaseModel):

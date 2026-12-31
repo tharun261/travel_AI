@@ -48,7 +48,7 @@
 }
 
 :root {
-  --background: #f7f6f1;
+  --background: #f4f6f0;
   --foreground: #27352d;
   --card: #ffffff;
   --card-foreground: #27352d;
@@ -119,10 +119,10 @@
   content: "";
   inset: 0;
   background:
-    radial-gradient(ellipse at 3% 5%, rgb(123 151 113 / 11%), transparent 32%),
-    radial-gradient(ellipse at 96% 22%, rgb(202 157 111 / 9%), transparent 30%),
-    radial-gradient(ellipse at 90% 82%, rgb(142 165 143 / 10%), transparent 34%),
-    linear-gradient(180deg, #f7f6f1 0%, #ffffff 38%, rgb(242 243 235 / 72%) 72%, #f7f6f1 100%);
+    radial-gradient(ellipse at 4% 4%, rgb(123 151 113 / 14%), transparent 34%),
+    radial-gradient(ellipse at 96% 18%, rgb(214 177 126 / 12%), transparent 32%),
+    radial-gradient(ellipse at 82% 86%, rgb(142 165 143 / 13%), transparent 36%),
+    linear-gradient(180deg, #f4f6f0 0%, #fff 42%, rgb(239 243 235 / 82%) 78%, #f3f5ef 100%);
 }
 
 .hero-photo {
@@ -276,17 +276,21 @@
 
 .nav-link {
   border-radius: 9999px;
-  padding: 9px 15px;
-  color: #777a8e;
-  font-size: 12px;
+  padding: 10px 16px;
+  color: #58675b;
+  font-size: 13px;
   font-weight: 600;
-  transition: color 180ms ease, background-color 180ms ease;
+  transition: color 180ms ease, background-color 180ms ease, transform 180ms ease;
 }
 
 .nav-link:hover,
 .nav-link-active {
   background: #edf2e9;
-  color: #42614a;
+  color: #294b3d;
+}
+
+.nav-link:hover {
+  transform: translateY(-1px);
 }
 
 .planner-field {
@@ -307,8 +311,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #9598aa;
-  font-size: 9px;
+  color: #68786b;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.11em;
 }
@@ -320,15 +324,15 @@
 }
 
 .section-eyebrow {
-  color: #64806a;
-  font-size: 9px;
+  color: #56745d;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.16em;
 }
 
 .section-title {
   color: #28352d;
-  font-size: 23px;
+  font-size: 27px;
   font-weight: 700;
   letter-spacing: -0.05em;
   line-height: 1.2;

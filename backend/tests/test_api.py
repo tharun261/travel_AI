@@ -109,6 +109,23 @@ def test_places_search_explains_missing_geoapify_key() -> None:
 
 def test_places_search_maps_geoapify_results_to_api_contract() -> None:
     async def geoapify_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "en.wikipedia.org":
+            return httpx.Response(
+                200,
+                json={
+                    "query": {
+                        "geosearch": [
+                            {
+                                "pageid": 123,
+                                "title": "Lake Pichola",
+                                "lat": 24.572,
+                                "lon": 73.678,
+                                "dist": 420,
+                            }
+                        ]
+                    }
+                },
+            )
         assert request.url.params["apiKey"] == "geo-test-key"
         if request.url.path == "/v1/geocode/search":
             if request.url.params["text"] == "Taj Mahal":
@@ -188,7 +205,10 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
         "longitude": 73.7125,
     }
     assert payload["radius_km"] == 25
-    assert payload["nearby"]["attractions"][0]["name"] == "City Palace"
+    assert payload["nearby"]["attractions"][0]["name"] == "Lake Pichola"
+    assert "City Palace" in [
+        place["name"] for place in payload["nearby"]["attractions"]
+    ]
     assert payload["nearby"]["transport"][0]["name"] == "Udaipur Bus Station"
     assert payload["nearby"]["transport"][0]["rating"] is None
     assert payload["nearby"]["hotels"][0]["place_id"] == "geo-hotel"
@@ -203,6 +223,11 @@ def test_places_search_maps_geoapify_results_to_api_contract() -> None:
 
 def test_places_search_enriches_and_deduplicates_restaurants_with_google() -> None:
     async def hybrid_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "en.wikipedia.org":
+            return httpx.Response(
+                200,
+                json={"query": {"geosearch": []}},
+            )
         if request.url.host == "api.geoapify.com":
             if request.url.path == "/v1/geocode/search":
                 return httpx.Response(
@@ -469,11 +494,61 @@ def test_places_search_omits_results_without_display_names() -> None:
     )
 
 
+def test_regional_places_search_samples_across_the_selected_radius() -> None:
+    async def regional_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "en.wikipedia.org":
+            return httpx.Response(200, json={"query": {"geosearch": []}})
+        if request.url.path == "/v1/geocode/search":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "name": "Chennai",
+                            "formatted": "Chennai, Tamil Nadu, India",
+                            "lat": 13.0837,
+                            "lon": 80.2702,
+                        }
+                    ]
+                },
+            )
+        categories = request.url.params["categories"]
+        if "tourism.attraction" not in categories:
+            return httpx.Response(200, json={"features": []})
+        circle = request.url.params["filter"].split(":", 1)[1].split(",")
+        longitude = float(circle[0])
+        latitude = float(circle[1])
+        feature = geoapify_feature(
+            f"regional-{latitude:.4f}-{longitude:.4f}",
+            f"Regional attraction {latitude:.4f} {longitude:.4f}",
+            categories=["tourism.attraction"],
+            latitude=latitude,
+            longitude=longitude,
+        )
+        return httpx.Response(200, json={"features": [feature]})
+
+    with api_client(geo_settings(), regional_handler) as client:
+        response = client.get(
+            "/api/places/search",
+            params={
+                "destination": "Chennai, India",
+                "radius_km": 50,
+                "include_india_discovery": "false",
+            },
+        )
+
+    assert response.status_code == 200
+    attractions = response.json()["nearby"]["attractions"]
+    assert len(attractions) == 9
+    assert max(place["distance_meters"] for place in attractions) > 20_000
+    assert all(place["distance_meters"] <= 50_000 for place in attractions)
+
+
 def test_places_search_rejects_radius_over_limit() -> None:
     with api_client(geo_settings()) as client:
         response = client.get(
             "/api/places/search",
-            params={"destination": "Udaipur", "radius_km": 51},
+            params={"destination": "Udaipur", "radius_km": 101},
         )
 
     assert response.status_code == 422
@@ -594,7 +669,7 @@ def test_chat_uses_configured_qwen_model() -> None:
         body = json.loads(request.content)
         assert body["model"] == "qwen2.5:3b"
         assert body["stream"] is False
-        assert body["options"]["num_predict"] == 256
+        assert body["options"]["num_predict"] == 512
         assert "properties" in body["format"]
         assert body["format"]["properties"]["place_indices"]["items"]["enum"] == [
             0
@@ -639,17 +714,21 @@ def test_chat_uses_configured_qwen_model() -> None:
 
     assert response.status_code == 200
     result = response.json()
-    assert result["reply"] == (
-        "As your travel manager, these live nearby listings best match your "
-        "request. Confirm current details before you go:\n"
-        "- Example Hotel — hotel; about 420 m away; listed rating 4.5; "
-        "listed hours: Listed hours (confirm before visiting)."
+    assert result["reply"].startswith(
+        "Absolutely—let’s make this a useful shortlist for your Udaipur trip."
     )
+    assert (
+        "1. Example Hotel is listed as a hotel; about 420 m from the destination"
+        in result["reply"]
+    )
+    assert "the listing shows a rating of 4.5" in result["reply"]
+    assert "listed hours are Listed hours" in result["reply"]
+    assert "check the attached map" in result["reply"]
     assert result["model"] == "qwen2.5:3b"
     assert result["recommended_places"][0]["name"] == "Example Hotel"
 
 
-def test_chat_returns_general_guidance_as_unverified() -> None:
+def test_chat_returns_general_guidance_without_generic_prefix() -> None:
     async def ollama_handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         assert "format" in body
@@ -682,9 +761,74 @@ def test_chat_returns_general_guidance_as_unverified() -> None:
         )
 
     assert response.status_code == 200
-    assert response.json()["reply"].startswith(
-        "General planning idea (not a live place check):"
+    assert response.json()["reply"] == (
+        "Keep an indoor activity in reserve if the forecast changes."
     )
+
+
+def test_chat_attaches_places_named_in_a_one_day_plan() -> None:
+    async def ollama_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert body["format"]["properties"]["place_indices"]["items"]["enum"] == [
+            0,
+            1,
+        ]
+        assert body["format"]["properties"]["general_advice"]["maxLength"] == 1200
+        assert body["format"]["properties"]["general_advice"]["minLength"] == 80
+        assert "Morning" in body["messages"][0]["content"]
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "mode": "general_advice",
+                            "place_indices": [0, 1],
+                            "general_advice": (
+                                "For a rewarding Chennai day, keep the pace relaxed. "
+                                "Morning — Start at Fort St George. "
+                                "Afternoon — Take in Marina Beach. "
+                                "Check current hours before setting out."
+                            ),
+                        }
+                    )
+                }
+            },
+        )
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "Suggest a one-day plan in Chennai",
+                "destination": "Chennai",
+                "context": [
+                    {
+                        "place_id": "fort-st-george",
+                        "name": "Fort St George",
+                        "category": "tourist attraction",
+                        "types": ["tourism.attraction"],
+                    },
+                    {
+                        "place_id": "marina-beach",
+                        "name": "Marina Beach",
+                        "category": "beach",
+                        "types": ["natural.beach"],
+                    },
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["reply"].startswith("Great choice—let’s give Chennai")
+    assert "Morning —" in result["reply"]
+    assert "Afternoon —" in result["reply"]
+    assert "Evening —" in result["reply"]
+    assert "historical landmark" not in result["reply"]
+    assert [
+        place["name"] for place in result["recommended_places"]
+    ] == ["Fort St George", "Marina Beach"]
 
 
 def test_chat_only_receives_listings_matching_the_question() -> None:
@@ -745,6 +889,102 @@ def test_chat_only_receives_listings_matching_the_question() -> None:
     assert "City Palace" in response.json()["reply"]
     assert "Example Hotel" not in response.json()["reply"]
     assert response.json()["recommended_places"][0]["place_id"] == "city-palace-id"
+
+
+def test_chat_returns_a_one_day_plan_when_ollama_is_offline() -> None:
+    async def offline_handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("offline", request=_request)
+
+    with api_client(Settings(), offline_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "Suggest a best one day plan in Chennai",
+                "destination": "Chennai",
+                "context": [
+                    {
+                        "name": "Fort St George",
+                        "category": "tourist attraction",
+                        "address": "Rajaji Salai",
+                        "types": ["tourism.attraction"],
+                    },
+                    {
+                        "name": "Marina Beach",
+                        "category": "park",
+                        "address": "Kamarajar Promenade",
+                        "types": ["natural.beach", "leisure.park"],
+                    },
+                    {
+                        "name": "Murugan Idli Shop",
+                        "category": "restaurant",
+                        "types": ["catering.restaurant"],
+                    },
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    reply = response.json()["reply"]
+    assert "Great choice" in reply
+    assert "a day that feels considered, not rushed" in reply
+    assert "Morning —" in reply
+    assert "Afternoon —" in reply
+    assert "Evening —" in reply
+    assert "Fort St George" in reply
+    assert "Marina Beach" in reply
+    assert "Murugan Idli Shop" in reply
+    assert [
+        place["name"] for place in response.json()["recommended_places"]
+    ] == ["Fort St George", "Marina Beach", "Murugan Idli Shop"]
+
+
+def test_chat_uses_grounded_itinerary_when_model_returns_empty_advice() -> None:
+    async def ollama_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert body["format"]["properties"]["general_advice"]["minLength"] == 80
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "mode": "general_advice",
+                            "place_indices": [0, 1],
+                            "general_advice": "",
+                        }
+                    )
+                }
+            },
+        )
+
+    with api_client(Settings(), ollama_handler) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "Suggest a one-day plan in Chennai",
+                "destination": "Chennai",
+                "context": [
+                    {
+                        "name": "Fort St George",
+                        "category": "tourist attraction",
+                        "types": ["tourism.attraction"],
+                    },
+                    {
+                        "name": "Marina Beach",
+                        "category": "nature area",
+                        "types": ["natural.beach"],
+                    },
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert "Morning —" in result["reply"]
+    assert "Afternoon —" in result["reply"]
+    assert [
+        place["name"] for place in result["recommended_places"]
+    ] == ["Fort St George", "Marina Beach"]
 
 
 def test_chat_handles_a_place_question_without_matching_listings() -> None:

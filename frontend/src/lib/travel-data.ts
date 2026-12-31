@@ -1,11 +1,3 @@
-import {
-  Bot,
-  CloudSun,
-  Compass,
-  Map,
-  WalletCards,
-} from "lucide-react";
-
 export type Destination = {
   name: string;
   country: string;
@@ -14,39 +6,6 @@ export type Destination = {
   image: string;
   tag: string;
 };
-
-export const features = [
-  {
-    title: "AI trip planning",
-    description: "An itinerary shaped around the way you love to travel.",
-    icon: Bot,
-    tone: "violet",
-  },
-  {
-    title: "Smart budget optimizer",
-    description: "Make every rupee go further, without missing the good bits.",
-    icon: WalletCards,
-    tone: "blue",
-  },
-  {
-    title: "Flexible day plans",
-    description: "Leave room to switch things up when the weather or energy changes.",
-    icon: CloudSun,
-    tone: "amber",
-  },
-  {
-    title: "Interactive maps",
-    description: "See your route, stops and travel time at a glance.",
-    icon: Map,
-    tone: "green",
-  },
-  {
-    title: "Your AI travel buddy",
-    description: "Ask anything, from local finds to a last-minute plan B.",
-    icon: Compass,
-    tone: "rose",
-  },
-] as const;
 
 export const destinations: Destination[] = [
   {

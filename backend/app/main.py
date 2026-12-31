@@ -76,7 +76,7 @@ def create_app(
     async def search_places(
         request: Request,
         destination: str = Query(min_length=2, max_length=160),
-        radius_km: float = Query(default=10, ge=1, le=50),
+        radius_km: float = Query(default=10, ge=1, le=100),
         india_query: str = Query(
             default="Taj Mahal",
             min_length=2,
@@ -107,7 +107,7 @@ def create_app(
     async def recommend_places(
         request: Request,
         destination: str = Query(min_length=2, max_length=160),
-        radius_km: float = Query(default=25, ge=1, le=50),
+        radius_km: float = Query(default=25, ge=1, le=100),
         mood: list[str] = Query(default=[]),
     ) -> MoodPlaceSearchResponse:
         try:

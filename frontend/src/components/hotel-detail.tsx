@@ -93,7 +93,7 @@ export function HotelDetail({
 
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-7 sm:px-8 sm:pt-10">
         <nav aria-label="Breadcrumb" className="mb-5 flex gap-2 text-[10px] text-[#8d90a2]">
-          <Link href="/explore" className="hover:text-[#56745d]">Destinations</Link>
+          <Link href="/" className="hover:text-[#56745d]">Home</Link>
           <span>/</span>
           <Link
             href={`/locations/${destinationSlug(destination.name)}${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ""}`}
