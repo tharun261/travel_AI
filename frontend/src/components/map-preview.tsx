@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 import { ExternalLink, Map as MapIcon, MapPin } from "lucide-react";
+import { useTranslation } from "@/lib/translations";
 
 type Coordinates = { latitude: number; longitude: number };
 type MapPlace = {
@@ -46,6 +47,7 @@ export function MapPreview({
   routeStartName,
   heightClassName = "h-[300px]",
 }: MapPreviewProps) {
+  const { t } = useTranslation();
   const [mapError, setMapError] = useState<{
     query: string;
     message: string;
@@ -80,7 +82,7 @@ export function MapPreview({
     ? `https://www.openstreetmap.org/?mlat=${resolvedCenter.latitude}&mlon=${resolvedCenter.longitude}#map=16/${resolvedCenter.latitude}/${resolvedCenter.longitude}`
     : `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;
 
-  function bindPlacePopup(marker: LeafletMarker, place: Omit<MapPlace, "location">) {
+  const bindPlacePopup = useCallback((marker: LeafletMarker, place: Omit<MapPlace, "location">) => {
     const popup = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = place.name;
@@ -91,23 +93,23 @@ export function MapPreview({
       line.textContent = text;
       popup.appendChild(line);
     };
-    if (place.category) addLine(place.category);
+    if (place.category) addLine(t(place.category));
     if (place.address) addLine(place.address);
     if (place.description) addLine(place.description);
     if (place.rating != null) {
       addLine(
-        `Rating: ${place.rating.toFixed(1)}${
+        `${t("Rating")}: ${place.rating.toFixed(1)}${
           place.userRatingCount == null
             ? ""
             : ` (${place.userRatingCount.toLocaleString()} ratings)`
         }`,
       );
     } else {
-      addLine("Rating unavailable");
+      addLine(t("Rating unavailable"));
     }
     if (place.priceLevel) {
       addLine(
-        `Price: ${place.priceLevel
+        `${t("Price")}: ${place.priceLevel
           .replace(/^PRICE_LEVEL_/, "")
           .replaceAll("_", " ")
           .toLowerCase()}`,
@@ -115,7 +117,7 @@ export function MapPreview({
     }
     if (place.distanceMeters != null) {
       addLine(
-        `Distance: ${
+        `${t("Distance")}: ${
           place.distanceMeters < 1000
             ? `${place.distanceMeters} m`
             : `${(place.distanceMeters / 1000).toFixed(1)} km`
@@ -123,12 +125,12 @@ export function MapPreview({
       );
     }
     if (place.diningFeatures?.length) {
-      addLine(`Services: ${place.diningFeatures.join(" · ")}`);
+      addLine(`${t("Services")}: ${place.diningFeatures.map(t).join(" · ")}`);
     }
     if (place.openingHours) {
       const hours = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = "Listed opening hours";
+      summary.textContent = t("Listed opening hours");
       const description = document.createElement("div");
       description.textContent = place.openingHours;
       description.style.whiteSpace = "pre-line";
@@ -149,16 +151,16 @@ export function MapPreview({
     if (place.phone) {
       const phone = document.createElement("a");
       phone.href = `tel:${place.phone}`;
-      phone.textContent = "Call";
+      phone.textContent = t("Call");
       phone.style.marginRight = "10px";
       links.appendChild(phone);
     }
-    addLink("Website", place.website);
-    addLink("Google Maps", place.googleMapsUri);
+    addLink(t("Website"), place.website);
+    addLink(t("Google Maps"), place.googleMapsUri);
     addLink("OpenStreetMap", place.mapUri);
     if (links.childElementCount > 0) popup.appendChild(links);
     marker.bindPopup(popup);
-  }
+  }, [t]);
 
   useEffect(() => {
     const key = geoapifyKey;
@@ -215,7 +217,7 @@ export function MapPreview({
             message:
               error instanceof Error
                 ? error.message
-                : "Could not locate this place for the map.",
+                : t("Could not locate this place for the map."),
           });
         }
       }
@@ -223,7 +225,7 @@ export function MapPreview({
 
     void locateMap(key);
     return () => controller.abort();
-  }, [center, geoapifyKey, placeName, query]);
+  }, [center, geoapifyKey, placeName, query, t]);
 
   useEffect(() => {
     if (
@@ -264,7 +266,7 @@ export function MapPreview({
               setMapError({
                 query,
                 message:
-                  "Map tiles could not load. Check the Geoapify map API key and network connection.",
+                  t("Map tiles could not load. Check the Geoapify map API key and network connection."),
               });
             }
           });
@@ -287,8 +289,8 @@ export function MapPreview({
                 }),
           }).addTo(leafletMap.current);
           bindPlacePopup(leafletMarker.current, centerDetails ?? {
-            name: `Destination: ${placeName}`,
-            category: "Destination",
+            name: `${t("Destination")}: ${placeName}`,
+            category: t("Destination"),
           });
         } else {
           leafletMarker.current?.setLatLng(point);
@@ -348,8 +350,8 @@ export function MapPreview({
           const startMarker = L.marker(
             [firstRoutePoint.latitude, firstRoutePoint.longitude],
             {
-              title: routeStartName || "Trip origin",
-              alt: routeStartName || "Trip origin",
+              title: routeStartName || t("Trip origin"),
+              alt: routeStartName || t("Trip origin"),
               icon: L.divIcon({
                 className: "travelmate-route-marker start",
                 html: "<span>A</span>",
@@ -359,7 +361,7 @@ export function MapPreview({
             },
           ).addTo(leafletMap.current);
           const startPopup = document.createElement("div");
-          startPopup.textContent = `Start: ${routeStartName || "Trip origin"}`;
+          startPopup.textContent = `${t("Start")}: ${routeStartName || t("Trip origin")}`;
           startMarker.bindPopup(startPopup);
         }
 
@@ -397,7 +399,7 @@ export function MapPreview({
           setMapError({
             query,
             message:
-              "Could not initialize the map. Check the Geoapify map key.",
+              t("Could not initialize the map. Check the Geoapify map key."),
           });
         }
       });
@@ -418,6 +420,8 @@ export function MapPreview({
     resolvedCenter,
     route,
     routeStartName,
+    t,
+    bindPlacePopup,
   ]);
 
   useEffect(
@@ -434,7 +438,7 @@ export function MapPreview({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0f0f5] px-4 py-3 sm:px-5">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#292b45]">
-            <MapIcon size={14} /> Explore the area
+            <MapIcon size={14} /> {t("Explore the area")}
           </p>
           <p className="mt-0.5 text-[11px] text-[#83869b]">{placeName}</p>
         </div>
@@ -445,7 +449,7 @@ export function MapPreview({
             rel="noreferrer"
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#e9e9f1] px-3 text-[11px] font-semibold text-[#62647a] transition hover:border-[#d7d3ff] hover:text-[#5c51db]"
           >
-            Open map <ExternalLink size={12} />
+            {t("Open map")} <ExternalLink size={12} />
           </a>
         </div>
       </div>
@@ -481,16 +485,16 @@ export function MapPreview({
                               : "•"}
                   </b>
                   {kind === "hotel"
-                    ? "Hotels"
+                    ?                     t("Hotels")
                     : kind === "restaurant"
-                      ? "Restaurants"
+                      ? t("Restaurants")
                       : kind === "attraction"
-                        ? "Attractions"
+                        ? t("Attractions")
                         : kind === "park"
-                          ? "Parks"
+                          ? t("Parks")
                           : kind === "transport"
-                            ? "Transport"
-                            : "Other places"}
+                            ? t("Transport")
+                            : t("Other places")}
                 </span>
               ))}
             </div>
@@ -509,17 +513,17 @@ export function MapPreview({
             <MapPin size={22} className="mx-auto text-[#65806a]" />
             <p className="mt-3 text-[13px] font-bold text-[#303b32]">
               {!geoapifyKey
-                ? "Geoapify map key required"
+                ? t("Geoapify map key required")
                 : isLocating
-                  ? "Locating the map"
-                  : "Map location unavailable"}
+                  ? t("Locating the map")
+                  : t("Map location unavailable")}
             </p>
             <p className="mt-1.5 text-[11px] leading-5 text-[#777f76]">
               {!geoapifyKey
-                ? "Add NEXT_PUBLIC_GEOAPIFY_API_KEY to the frontend environment to load the interactive map."
+                ? t("Add NEXT_PUBLIC_GEOAPIFY_API_KEY to the frontend environment to load the interactive map.")
                 : isLocating
-                  ? `Finding ${placeName} with Geoapify.`
-                  : currentMapError || "The destination could not be located. Open the map search to check it."}
+                  ? `${t("Finding")} ${placeName} ${t("with Geoapify.")}`
+                  : t(currentMapError || "The destination could not be located. Open the map search to check it.")}
             </p>
             <a
               href={coordinatesLink}
@@ -527,7 +531,7 @@ export function MapPreview({
               rel="noreferrer"
               className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-[#355e4d] px-3 text-[10px] font-semibold text-white transition hover:bg-[#294b3d]"
             >
-              Open in OpenStreetMap <ExternalLink size={12} />
+              {t("Open in OpenStreetMap")} <ExternalLink size={12} />
             </a>
           </div>
         </div>

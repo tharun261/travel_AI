@@ -24,6 +24,7 @@ import {
   type PlaceSearchResponse,
   type PlaceSummary,
 } from "@/lib/backend-api";
+import { useTranslation } from "@/lib/translations";
 
 type ChatMessage = {
   role: "assistant" | "traveler";
@@ -37,6 +38,7 @@ function NearbyCard({
   place: NearbyPlace;
   icon: LucideIcon;
 }) {
+  const { t } = useTranslation();
   return (
     <article className="flex gap-3 rounded-2xl border border-[#ededf4] bg-white/90 p-4 transition hover:-translate-y-0.5 hover:border-[#dbd7ff] hover:shadow-[0_10px_24px_rgba(66,61,145,0.07)]">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f1efff] text-[#6a5fe0]">
@@ -44,7 +46,7 @@ function NearbyCard({
       </span>
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#7770dc]">
-          {place.category}
+          {t(place.category)}
         </p>
         <h3 className="mt-1 text-[13px] font-bold text-[#303149]">{place.name}</h3>
         <p className="mt-1 text-[10px] font-medium text-[#9698a9]">{place.distance}</p>
@@ -61,12 +63,12 @@ function NearbyCard({
                   ` · ${place.userRatingCount.toLocaleString()} ratings`}
               </>
             ) : (
-              "Rating unavailable"
+              t("Rating unavailable")
             )}
           </span>
           {place.priceLevel && (
             <span>
-              Price: {place.priceLevel.replace(/^PRICE_LEVEL_/, "").replaceAll("_", " ").toLowerCase()}
+              {t("Price")}: {place.priceLevel.replace(/^PRICE_LEVEL_/, "").replaceAll("_", " ").toLowerCase()}
             </span>
           )}
           {place.diningFeatures?.map((feature) => (
@@ -76,7 +78,7 @@ function NearbyCard({
         {place.openingHours && (
           <details className="mt-2 text-[10px] text-[#687087]">
             <summary className="cursor-pointer font-semibold">
-              Listed opening hours
+              {t("Listed opening hours")}
             </summary>
             <p className="mt-1 whitespace-pre-line leading-4">
               {place.openingHours}
@@ -86,17 +88,17 @@ function NearbyCard({
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
           {place.phone && (
             <a href={`tel:${place.phone}`} className="text-[10px] font-semibold text-[#655bdb] hover:underline">
-              Call
+              {t("Call")}
             </a>
           )}
           {place.website && (
             <a href={place.website} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
-              Official website
+              {t("Official website")}
             </a>
           )}
           {place.mapUri && (
             <a href={place.mapUri} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
-              Open map
+              {t("Open map")}
             </a>
           )}
         </div>
@@ -105,7 +107,11 @@ function NearbyCard({
   );
 }
 
-function placeCategory(types: string[], fallback: string): string {
+function placeCategory(
+  types: string[],
+  fallback: string,
+  t: (text: string) => string,
+): string {
   const knownTypes: [string, string][] = [
     ["catering.restaurant", "Restaurant"],
     ["restaurant", "Restaurant"],
@@ -125,7 +131,7 @@ function placeCategory(types: string[], fallback: string): string {
   const match = knownTypes.find(([type]) =>
     types.some((placeType) => placeType === type || placeType.startsWith(`${type}.`)),
   );
-  return match?.[1] ?? fallback;
+  return t(match?.[1] ?? fallback);
 }
 
 function placeKind(
@@ -172,19 +178,23 @@ function placeKind(
   return "other";
 }
 
-function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
+function toNearbyPlace(
+  place: PlaceSummary,
+  category: string,
+  t: (text: string) => string,
+): NearbyPlace {
   const distance = place.distance_meters;
   return {
     id: place.place_id,
     name: place.name,
-    category: placeCategory(place.types, category),
+    category: placeCategory(place.types, category, t),
     distance:
       distance == null
-        ? "Distance unavailable"
+        ? t("Distance unavailable")
         : distance < 1000
-          ? `${distance} m away`
-          : `${(distance / 1000).toFixed(1)} km away`,
-    note: place.editorial_summary || place.address || "Geoapify place listing.",
+          ? `${distance} ${t("m away")}`
+          : `${(distance / 1000).toFixed(1)} ${t("km away")}`,
+    note: t(place.editorial_summary || place.address || "Geoapify place listing."),
     mapUri: place.map_uri ?? place.google_maps_uri ?? undefined,
     rating: place.rating,
     userRatingCount: place.user_rating_count,
@@ -196,18 +206,18 @@ function toNearbyPlace(place: PlaceSummary, category: string): NearbyPlace {
   };
 }
 
-function toHotelPreview(place: PlaceSummary) {
+function toHotelPreview(place: PlaceSummary, t: (text: string) => string) {
   return {
     slug: place.place_id,
     name: place.name,
     rating: place.rating?.toFixed(1) ?? "—",
     reviewCount:
       place.user_rating_count == null
-        ? "Reviews unavailable"
-        : `${place.user_rating_count.toLocaleString()} Google ratings`,
-    price: place.price_level?.replace("PRICE_LEVEL_", "").replaceAll("_", " ") ?? "Price unavailable",
-    address: place.address ?? "Address unavailable",
-    description: place.editorial_summary ?? "Geoapify place listing.",
+        ? t("Reviews unavailable")
+        : `${place.user_rating_count.toLocaleString()} ${t("Google ratings")}`,
+    price:     place.price_level?.replace("PRICE_LEVEL_", "").replaceAll("_", " ") ?? t("Price unavailable"),
+    address: place.address ?? t("Address unavailable"),
+    description: t(place.editorial_summary ?? "Geoapify place listing."),
     amenities: [],
     menu: [],
     phone: place.national_phone_number ?? undefined,
@@ -218,8 +228,8 @@ function toHotelPreview(place: PlaceSummary) {
       place.distance_meters == null
         ? undefined
         : place.distance_meters < 1000
-          ? `${place.distance_meters} m away`
-          : `${(place.distance_meters / 1000).toFixed(1)} km away`,
+          ? `${place.distance_meters} ${t("m away")}`
+          : `${(place.distance_meters / 1000).toFixed(1)} ${t("km away")}`,
     diningFeatures: place.dining_features ?? [],
   };
 }
@@ -231,6 +241,7 @@ export function LocationExplorer({
   location: LocationContent;
   searchQuery?: string;
 }) {
+  const { t } = useTranslation();
   const [placeResults, setPlaceResults] = useState<PlaceSearchResponse | null>(null);
   const [placesError, setPlacesError] = useState<string | null>(null);
   const [placesLoading, setPlacesLoading] = useState(true);
@@ -401,18 +412,19 @@ export function LocationExplorer({
 
   const transportPlaces =
     placeResults?.nearby.transport.map((place) =>
-      toNearbyPlace(place, "Geoapify transport"),
+      toNearbyPlace(place, "Geoapify transport", t),
     ) ?? location.transport;
   const attractionPlaces =
     placeResults?.nearby.attractions.map((place) =>
-      toNearbyPlace(place, "Geoapify attraction"),
+      toNearbyPlace(place, "Geoapify attraction", t),
     ) ?? [];
   const restStopPlaces =
     placeResults?.nearby.rest_stops.map((place) =>
-      toNearbyPlace(place, "Geoapify result"),
+      toNearbyPlace(place, "Geoapify result", t),
     ) ?? location.restStops;
   const hotels =
-    placeResults?.nearby.hotels.map(toHotelPreview) ?? location.hotels;
+    placeResults?.nearby.hotels.map((place) => toHotelPreview(place, t)) ??
+    location.hotels;
   const indiaPlaces = placeResults
     ? showLesserKnown
       ? placeResults.lesser_known_places
@@ -428,7 +440,7 @@ export function LocationExplorer({
             ...placeResults.nearby.hotels,
           ].map((place) => ({
             name: place.name,
-            category: placeCategory(place.types, "Nearby place"),
+            category: placeCategory(place.types, "Nearby place", t),
             kind: placeKind(place.types),
             location: place.location,
             address: place.address,
@@ -445,7 +457,7 @@ export function LocationExplorer({
             distanceMeters: place.distance_meters,
           }))
         : [],
-    [placeResults],
+    [placeResults, t],
   );
 
   return (
@@ -462,7 +474,7 @@ export function LocationExplorer({
           <div className="absolute -right-16 -top-28 size-72 rounded-full border border-white/15" />
           <div className="relative max-w-[650px]">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-[9px] font-bold tracking-[0.15em] backdrop-blur">
-              <Sparkles size={11} /> DESTINATION GUIDE · {placeResults ? "LIVE PLACES" : "PREVIEW"}
+              <Sparkles size={11} /> {t("DESTINATION GUIDE")} · {placeResults ? t("LIVE PLACES") : t("PREVIEW")}
             </span>
             <p className="mt-5 text-[12px] font-medium text-white/75">
               {destination.country}
@@ -487,10 +499,10 @@ export function LocationExplorer({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold tracking-[0.14em] text-[#7770dc]">
-                  PLAN YOUR ARRIVAL
+                  {t("PLAN YOUR ARRIVAL")}
                 </p>
                 <h2 className="mt-1 text-[19px] font-bold tracking-[-0.04em] text-[#2b2d47]">
-                  Getting around
+                  {t("Getting around")}
                 </h2>
               </div>
               <span className="flex size-10 items-center justify-center rounded-xl bg-[#f1efff] text-[#6b60df]">
@@ -498,11 +510,11 @@ export function LocationExplorer({
               </span>
             </div>
             <p className="mt-2 text-[11px] leading-[1.75] text-[#7d8094]">
-              Nearby results within
+              {t("Nearby results within")}
               <select
                 value={radiusKm}
                 onChange={(event) => setRadiusKm(Number(event.target.value))}
-                aria-label="Nearby search radius in kilometers"
+                aria-label={t("Nearby search radius in kilometers")}
                 className="mx-1.5 rounded-lg border border-[#e7e7ef] bg-white px-2 py-1 text-[10px] font-semibold text-[#5f6178] outline-none focus:border-[#bdb7ff]"
               >
                 {[1, 5, 10, 25, 50, 100].map((radius) => (
@@ -511,11 +523,11 @@ export function LocationExplorer({
                   </option>
                 ))}
               </select>
-              of {destination.name}. Geoapify results update when the radius changes.
+              {t("of")} {destination.name}. {t("Geoapify results update when the radius changes.")}
             </p>
             {placesLoading && (
               <p className="mt-3 animate-pulse text-[10px] font-semibold text-[#6b60df]">
-                Searching Geoapify…
+                {t("Searching Geoapify…")}
               </p>
             )}
             {placesError && (
@@ -523,9 +535,9 @@ export function LocationExplorer({
                 role="status"
                 className="mt-3 rounded-xl border border-[#f1e6c8] bg-[#fffbf1] px-3 py-2.5 text-[10px] leading-5 text-[#8d7444]"
               >
-                Live place search unavailable: {placesError}
+                {t("Live place search unavailable:")} {t(placesError)}
                 {!placeResults && location.transport.length > 0
-                  ? " Showing clearly labeled preview suggestions."
+                  ? ` ${t("Showing clearly labeled preview suggestions.")}`
                   : ""}
               </p>
             )}
@@ -539,7 +551,7 @@ export function LocationExplorer({
               ))}
               {transportPlaces.length === 0 && (
                 <p className="rounded-xl bg-[#f7f7fb] p-4 text-[10px] leading-5 text-[#777a90]">
-                  No transport results were found in this radius.
+                  {t("No transport results were found in this radius.")}
                 </p>
               )}
             </div>
@@ -550,22 +562,21 @@ export function LocationExplorer({
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[9px] font-extrabold tracking-[0.16em] text-[#7770dc]">
-                PLACES TO EXPLORE
+                {t("PLACES TO EXPLORE")}
               </p>
               <h2
                 id="attractions-heading"
                 className="mt-1 text-[24px] font-bold tracking-[-0.05em] text-[#292b45]"
               >
-                Nearby tourist attractions
+                {t("Nearby tourist attractions")}
               </h2>
               <p className="mt-1.5 text-[11px] leading-5 text-[#85889b]">
-                Map listings within {radiusKm} km of {destination.name}; check
-                current access and hours before visiting.
+                {t("Map listings within")} {radiusKm} km {t("of")} {destination.name}; {t("check current access and hours before visiting.")}
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-2 text-[10px] font-semibold text-[#85889b]">
               <Landmark size={13} className="text-[#7167e8]" />
-              {placeResults ? "Geoapify results" : "Live results require backend"}
+              {placeResults ? t("Geoapify results") : t("Live results require backend")}
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -578,7 +589,7 @@ export function LocationExplorer({
             ))}
             {placeResults && attractionPlaces.length === 0 && (
               <p className="rounded-xl bg-white/80 p-4 text-[10px] leading-5 text-[#777a90]">
-                No nearby tourist attractions were found in this radius.
+                {t("No nearby tourist attractions were found in this radius.")}
               </p>
             )}
           </div>
@@ -588,22 +599,22 @@ export function LocationExplorer({
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[9px] font-extrabold tracking-[0.16em] text-[#7770dc]">
-                TAKE A BREATHER
+                {t("TAKE A BREATHER")}
               </p>
               <h2
                 id="stops-heading"
                 className="mt-1 text-[24px] font-bold tracking-[-0.05em] text-[#292b45]"
               >
-                Nearby rest stops
+                {t("Nearby rest stops")}
               </h2>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-2 text-[10px] font-semibold text-[#85889b]">
               <Coffee size={13} className="text-[#7167e8]" />
               {placeResults
-                ? "Geoapify results"
+                ? t("Geoapify results")
                 : location.restStops.length > 0
-                  ? "Preview suggestions"
-                  : "Live results require backend"}
+                  ? t("Preview suggestions")
+                  : t("Live results require backend")}
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -616,7 +627,7 @@ export function LocationExplorer({
             ))}
             {restStopPlaces.length === 0 && (
               <p className="rounded-xl bg-white/80 p-4 text-[10px] leading-5 text-[#777a90]">
-                No nearby rest-stop results were found.
+                {t("No nearby rest-stop results were found.")}
               </p>
             )}
           </div>
@@ -626,25 +637,24 @@ export function LocationExplorer({
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div>
               <p className="text-[9px] font-extrabold tracking-[0.16em] text-[#7770dc]">
-                BEYOND THE USUAL ROUTE
+                {t("BEYOND THE USUAL ROUTE")}
               </p>
               <h2
                 id="india-discovery-heading"
                 className="mt-1 text-[24px] font-bold tracking-[-0.05em] text-[#292b45]"
               >
-                Discover places across India
+                {t("Discover places across India")}
               </h2>
               <p className="mt-1.5 max-w-[580px] text-[11px] leading-5 text-[#85889b]">
-                Search place names across India with Geoapify. Coverage depends on
-                map data and results are not exhaustive.
+                {t("Search place names across India with Geoapify. Coverage depends on map data and results are not exhaustive.")}
               </p>
             </div>
             <form onSubmit={handleIndiaSearch} className="flex w-full gap-2 lg:max-w-[470px]">
               <input
                 value={indiaQuery}
                 onChange={(event) => setIndiaQuery(event.target.value)}
-                aria-label="Search places across India"
-                placeholder="Try a place name: Amber Fort, Hampi, Konark Temple"
+                aria-label={t("Search places across India")}
+                placeholder={t("Try a place name: Amber Fort, Hampi, Konark Temple")}
                 className="h-11 min-w-0 flex-1 rounded-xl border border-[#e8e5dc] bg-white px-3.5 text-[11px] outline-none transition focus:border-[#c4d2be] focus:ring-2 focus:ring-[#56745d]/10"
               />
               <button
@@ -652,14 +662,14 @@ export function LocationExplorer({
                 disabled={placesLoading || !indiaQuery.trim()}
                 className="h-11 rounded-xl bg-[#355e4d] px-4 text-[11px] font-bold text-white transition hover:bg-[#294b3d] disabled:cursor-wait disabled:opacity-60"
               >
-                Search
+                {t("Search")}
               </button>
             </form>
           </div>
           {placeResults && (
             <>
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex rounded-xl bg-[#f4f3f9] p-1" aria-label="India results filter">
+                <div className="flex rounded-xl bg-[#f4f3f9] p-1" aria-label={t("India results filter")}>
                   <button
                     type="button"
                     onClick={() => setShowLesserKnown(false)}
@@ -670,7 +680,7 @@ export function LocationExplorer({
                         : "text-[#777a90]"
                     }`}
                   >
-                    All matches ({placeResults.india_discovery.length})
+                    {t("All matches")} ({placeResults.india_discovery.length})
                   </button>
                   <button
                     type="button"
@@ -684,7 +694,7 @@ export function LocationExplorer({
                         : "text-[#777a90]"
                     }`}
                   >
-                    Lesser-known unavailable
+                    {t("Lesser-known unavailable")}
                   </button>
                 </div>
                 {placeResults.lesser_known_places.length === 0 && (
@@ -711,7 +721,7 @@ export function LocationExplorer({
                       )}
                     </div>
                     <p className="mt-2 text-[10px] leading-5 text-[#85889b]">
-                      {place.address || place.editorial_summary || "Geoapify place result"}
+                      {place.address || place.editorial_summary || t("Geoapify place result")}
                     </p>
                     {(place.map_uri || place.google_maps_uri) && (
                       <a
@@ -720,7 +730,7 @@ export function LocationExplorer({
                         rel="noreferrer"
                         className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#655bdb] hover:underline"
                       >
-                        Open map <ArrowUpRight size={12} />
+                        {t("Open map")} <ArrowUpRight size={12} />
                       </a>
                     )}
                   </article>
@@ -728,7 +738,7 @@ export function LocationExplorer({
               </div>
               {indiaPlaces.length === 0 && (
                 <p className="mt-4 rounded-xl bg-[#f7f7fb] p-4 text-[11px] text-[#777a90]">
-                  No results found for this place name. Try a different name.
+                  {t("No results found for this place name. Try a different name.")}
                 </p>
               )}
             </>
@@ -739,21 +749,21 @@ export function LocationExplorer({
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[9px] font-extrabold tracking-[0.16em] text-[#7770dc]">
-                PLACES TO STAY
+                {t("PLACES TO STAY")}
               </p>
               <h2
                 id="hotels-heading"
                 className="mt-1 text-[24px] font-bold tracking-[-0.05em] text-[#292b45]"
               >
-                Hotels in {destination.name}
+                {t("Hotels in")} {destination.name}
               </h2>
             </div>
             <p className="max-w-[360px] text-[10px] leading-5 text-[#8a8d9f]">
               {placeResults
-                ? "Live Geoapify listings; Google ratings and reviews appear on hotel details when configured."
+                ? t("Live Geoapify listings; Google ratings and reviews appear on hotel details when configured.")
                 : location.hotels.length > 0
-                  ? "Hotel ratings, prices, and menus shown here are sample content, not live listings."
-                  : "Live hotel listings appear when the backend and Geoapify are configured."}
+                  ? t("Hotel ratings, prices, and menus shown here are sample content, not live listings.")
+                  : t("Live hotel listings appear when the backend and Geoapify are configured.")}
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -767,11 +777,11 @@ export function LocationExplorer({
                   style={{ backgroundImage: `url("${destination.image}")` }}
                 >
                   <span className="absolute left-4 top-4 rounded-full border border-white/30 bg-white/85 px-3 py-1.5 text-[9px] font-bold tracking-[0.1em] text-[#6860d8] backdrop-blur">
-                    {placeResults ? "GEOAPIFY LISTING" : "SAMPLE LISTING"}
+                    {placeResults ? t("GEOAPIFY LISTING") : t("SAMPLE LISTING")}
                   </span>
                   <span className="absolute bottom-4 right-4 inline-flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur">
                     <Star size={12} fill="currentColor" className="text-[#ffd46a]" />
-                    {hotel.rating === "—" ? "Rating unavailable" : hotel.rating}
+                    {hotel.rating === "—" ? t("Rating unavailable") : hotel.rating}
                   </span>
                 </div>
                 <div className="p-5">
@@ -794,13 +804,13 @@ export function LocationExplorer({
                   </p>
                   {hotel.distance && (
                     <p className="mt-1 text-[10px] text-[#8a8d9e]">
-                      {hotel.distance} from destination
+                      {hotel.distance} {t("from destination")}
                     </p>
                   )}
                   {hotel.openingHours && (
                     <details className="mt-2 text-[10px] text-[#687087]">
                       <summary className="cursor-pointer font-semibold">
-                        Listed opening hours
+                        {t("Listed opening hours")}
                       </summary>
                       <p className="mt-1 whitespace-pre-line leading-4">
                         {hotel.openingHours}
@@ -809,7 +819,7 @@ export function LocationExplorer({
                   )}
                   {hotel.diningFeatures && hotel.diningFeatures.length > 0 && (
                     <p className="mt-2 text-[10px] leading-4 text-[#68736a]">
-                      On-site dining: {hotel.diningFeatures.join(" · ")}
+                      {t("On-site dining:")} {hotel.diningFeatures.map(t).join(" · ")}
                     </p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-1.5">
@@ -825,17 +835,17 @@ export function LocationExplorer({
                   <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
                     {hotel.phone && (
                     <a href={`tel:${hotel.phone}`} className="text-[10px] font-semibold text-[#655bdb] hover:underline">
-                      Call hotel
+                      {t("Call hotel")}
                     </a>
                     )}
                     {hotel.website && (
                     <a href={hotel.website} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
-                      Official website
+                      {t("Official website")}
                     </a>
                     )}
                     {hotel.mapUri && (
                     <a href={hotel.mapUri} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-[#655bdb] hover:underline">
-                      Map
+                      {t("Map")}
                     </a>
                     )}
                   </div>
@@ -843,15 +853,14 @@ export function LocationExplorer({
                     href={`/locations/${destinationSlug(destination.name)}/hotels/${encodeURIComponent(hotel.slug)}?q=${encodeURIComponent(mapQuery)}`}
                     className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#355e4d] text-[11px] font-bold text-white shadow-[0_8px_18px_rgba(53,94,77,0.18)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] hover:shadow-[0_12px_24px_rgba(53,94,77,0.24)]"
                   >
-                    View hotel details <ArrowUpRight size={14} />
+                    {t("View hotel details")} <ArrowUpRight size={14} />
                   </Link>
                 </div>
               </article>
             ))}
             {hotels.length === 0 && (
               <p className="rounded-2xl border border-[#e9eaf2] bg-white/80 p-5 text-[11px] leading-5 text-[#777a90]">
-                No hotel listings were found in this radius. Try increasing the
-                nearby search radius.
+                {t("No hotel listings were found in this radius. Try increasing the nearby search radius.")}
               </p>
             )}
           </div>
@@ -868,17 +877,16 @@ export function LocationExplorer({
                 <Bot size={22} />
               </span>
               <p className="mt-5 text-[9px] font-bold tracking-[0.16em] text-white/60">
-                TRAVELMATE ASSISTANT
+                {t("TRAVELMATE ASSISTANT")}
               </p>
               <h2
                 id="chat-heading"
                 className="mt-1 text-[22px] font-semibold tracking-[-0.045em]"
               >
-                A little help planning {destination.name}
+                {t("A little help planning")} {destination.name}
               </h2>
               <p className="mt-2 max-w-[380px] text-[11px] leading-5 text-white/70">
-                Ask about nearby stays, transport, or ideas around {destination.name}.
-                Replies use your local Qwen model through the FastAPI backend.
+                {t("Ask about nearby stays, transport, or ideas around")} {destination.name}. {t("Replies use your local Qwen model through the FastAPI backend.")}
               </p>
             </div>
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[10px] font-medium text-white/80">
@@ -887,7 +895,7 @@ export function LocationExplorer({
                   sendingMessage ? "animate-pulse bg-[#f4c874]" : "bg-[#7dd5ad]"
                 }`}
               />
-              {sendingMessage ? "Qwen is replying…" : "Local Ollama chat"}
+              {sendingMessage ? t("Qwen is replying…") : t("Local Ollama chat")}
             </div>
           </div>
           <div className="flex min-h-[320px] flex-col overflow-hidden rounded-[18px] border border-white/15 bg-white text-[#303149]">
@@ -897,7 +905,7 @@ export function LocationExplorer({
                   <Sparkles size={15} />
                 </span>
                 <div>
-                  <p className="text-[11px] font-bold">Trip chat</p>
+                  <p className="text-[11px] font-bold">{t("Trip chat")}</p>
                   <p className="text-[9px] text-[#999bad]">Ollama · qwen2.5:3b</p>
                 </div>
               </div>
@@ -908,7 +916,7 @@ export function LocationExplorer({
             <div
               className="flex-1 space-y-3 overflow-y-auto p-4"
               aria-live="polite"
-              aria-label="Chat messages"
+              aria-label={t("Chat messages")}
               aria-busy={sendingMessage}
             >
               {messages.map((message, index) => (
@@ -920,24 +928,26 @@ export function LocationExplorer({
                       : "rounded-bl-md bg-[#f4f3fa] text-[#5f6177]"
                   }`}
                 >
-                  {message.text}
+                    {message.text.startsWith("Hi! Ask me for ideas for your ")
+                    ? t("Hi! Ask me for ideas for your {destination} trip. I can use the live place results shown here when the backend and Ollama are running.").replace("{destination}", destination.name)
+                    : message.text}
                 </div>
               ))}
               {sendingMessage && (
-                <p className="text-[10px] text-[#85889b]">Waiting for Ollama…</p>
+                <p className="text-[10px] text-[#85889b]">{t("Waiting for Ollama…")}</p>
               )}
             </div>
             <form onSubmit={handleSend} className="flex gap-2 border-t border-[#f0f0f5] p-3">
               <input
                 value={chatMessage}
                 onChange={(event) => setChatMessage(event.target.value)}
-                placeholder={`Ask about ${destination.name}...`}
-                aria-label="Ask the travel assistant"
+                placeholder={`${t("Ask about")} ${destination.name}...`}
+                aria-label={t("Ask the travel assistant")}
                 className="h-10 min-w-0 flex-1 rounded-xl border border-[#e9e7df] px-3 text-[11px] outline-none transition focus:border-[#c4d2be] focus:ring-2 focus:ring-[#56745d]/10"
               />
               <button
                 type="submit"
-                aria-label="Send message"
+                aria-label={t("Send message")}
                 disabled={sendingMessage || !chatMessage.trim()}
                 className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#355e4d] text-white transition hover:-translate-y-0.5 hover:bg-[#294b3d] disabled:cursor-not-allowed disabled:opacity-50"
               >

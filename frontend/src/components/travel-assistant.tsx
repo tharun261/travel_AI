@@ -15,6 +15,7 @@ import {
 import { MapPreview } from "@/components/map-preview";
 import { FadeIn } from "@/components/scroll-motion";
 import { SiteHeader } from "@/components/site-header";
+import { useTranslation } from "@/lib/translations";
 import {
   requestBackend,
   type ChatApiResponse,
@@ -154,6 +155,7 @@ function PlaceImage({ place, destination }: {
   place: PlaceCardData;
   destination: string;
 }) {
+  const { t } = useTranslation();
   const [image, setImage] = useState<WikimediaImage | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -180,14 +182,14 @@ function PlaceImage({ place, destination }: {
   if (loading) {
     return (
       <div className="flex h-36 items-center justify-center bg-[#f5f6f2] text-[12px] text-[#657267]">
-        Looking for a matching licensed photo…
+        {t("Looking for a matching licensed photo…")}
       </div>
     );
   }
   if (!image) {
     return (
       <div className="flex h-20 items-center justify-center bg-[#f5f6f2] px-4 text-center text-[12px] text-[#657267]">
-        No verified place photo was found.
+        {t("No verified place photo was found.")}
       </div>
     );
   }
@@ -214,7 +216,7 @@ function PlaceImage({ place, destination }: {
           rel="noreferrer"
           className="font-semibold underline"
         >
-          Wikimedia Commons source
+          {t("Wikimedia Commons source")}
         </a>
       </figcaption>
     </figure>
@@ -228,12 +230,13 @@ function RecommendationCard({
   place: ChatRecommendation;
   destination: string;
 }) {
+  const { t } = useTranslation();
   return (
     <article className="overflow-hidden rounded-2xl border border-[#e2e8de] bg-white">
       <PlaceImage place={place} destination={destination} />
       <div className="p-4">
         <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#56745d]">
-          {place.category ?? place.types[0]?.replaceAll("_", " ") ?? "Local listing"}
+          {t(place.category ?? place.types[0]?.replaceAll("_", " ") ?? "Local listing")}
         </p>
         <h3 className="mt-1 text-[15px] font-bold text-[#303b32]">{place.name}</h3>
         {place.editorial_summary && (
@@ -256,7 +259,7 @@ function RecommendationCard({
                 ` · ${place.user_rating_count.toLocaleString()} ratings`}
             </span>
           ) : (
-            <span>Rating unavailable</span>
+            <span>{t("Rating unavailable")}</span>
           )}
           {place.distance_meters != null && (
             <span>
@@ -273,7 +276,7 @@ function RecommendationCard({
         </div>
         {place.opening_hours && (
           <details className="mt-2 text-[12px] text-[#596b5d]">
-            <summary className="cursor-pointer font-semibold">Listed hours</summary>
+            <summary className="cursor-pointer font-semibold">{t("Listed hours")}</summary>
             <p className="mt-1 whitespace-pre-line leading-4">{place.opening_hours}</p>
           </details>
         )}
@@ -288,7 +291,7 @@ function RecommendationCard({
               href={`tel:${place.national_phone_number}`}
               className="text-[12px] font-semibold text-[#355e4d] hover:underline"
             >
-              Call
+              {t("Call")}
             </a>
           )}
           {place.website_uri && (
@@ -298,7 +301,7 @@ function RecommendationCard({
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
             >
-              Website <ExternalLink size={10} />
+              {t("Website")} <ExternalLink size={10} />
             </a>
           )}
           {(place.google_maps_uri || place.map_uri) && (
@@ -308,7 +311,7 @@ function RecommendationCard({
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
             >
-              Place map <ExternalLink size={10} />
+              {t("Place map")} <ExternalLink size={10} />
             </a>
           )}
         </div>
@@ -341,6 +344,7 @@ export function TravelAssistant({
 }: {
   initialDestination?: string;
 }) {
+  const { t } = useTranslation();
   const [destination, setDestination] = useState(initialDestination);
   const [activeDestination, setActiveDestination] = useState("");
   const [radiusKm, setRadiusKm] = useState(50);
@@ -507,7 +511,7 @@ export function TravelAssistant({
   const discoveryCategories = [
     {
       id: "all" as const,
-      label: "All nearby",
+      label: t("All nearby"),
       places: placeResults
         ? [
             ...placeResults.nearby.attractions,
@@ -519,27 +523,27 @@ export function TravelAssistant({
     },
     {
       id: "attractions" as const,
-      label: "Tourist spots",
+      label: t("Tourist spots"),
       places: placeResults?.nearby.attractions ?? [],
     },
     {
       id: "rest_stops" as const,
-      label: "Restaurants",
+      label: t("Restaurants"),
       places: placeResults?.nearby.rest_stops ?? [],
     },
     {
       id: "hotels" as const,
-      label: "Hotels",
+      label: t("Hotels"),
       places: placeResults?.nearby.hotels ?? [],
     },
     {
       id: "transport" as const,
-      label: "Transport",
+      label: t("Transport"),
       places: placeResults?.nearby.transport ?? [],
     },
     {
       id: "road_stops" as const,
-      label: "Rest stops",
+      label: t("Rest stops"),
       places: placeResults
         ? [...placeResults.nearby.rest_stops, ...placeResults.nearby.transport]
         : [],
@@ -561,15 +565,15 @@ export function TravelAssistant({
             </span>
             <div>
               <p className="text-[11px] font-extrabold tracking-[0.15em] text-[#56745d]">
-                YOUR TRAVEL MANAGER
+                {t("YOUR TRAVEL MANAGER")}
               </p>
               <h1 className="text-[28px] font-bold tracking-[-0.04em] text-[#29382e] sm:text-[32px]">
-                Travel assistant
+                {t("Travel assistant")}
               </h1>
             </div>
           </div>
           <p className="text-[13px] text-[#657267]">
-            Recommendations use current nearby listings.
+            {t("Recommendations use current nearby listings.")}
           </p>
         </header>
         </FadeIn>
@@ -580,28 +584,28 @@ export function TravelAssistant({
           className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#e2e8de] bg-white/92 p-4 shadow-[0_12px_30px_rgba(43,55,43,0.06)] sm:p-5"
         >
           <label className="min-w-[220px] flex-1 text-[12px] font-bold tracking-[0.08em] text-[#596b5d]">
-            DESTINATION
+            {t("DESTINATION")}
             <input
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
-              placeholder="Enter a destination"
-              aria-label="Destination"
+              placeholder={t("Enter a destination")}
+              aria-label={t("Destination")}
               className="mt-1.5 h-11 w-full rounded-xl border border-[#dfe5dc] bg-white px-3.5 text-[14px] font-medium tracking-normal text-[#303b32] outline-none transition focus:border-[#77947b] focus:ring-4 focus:ring-[#56745d]/10"
             />
           </label>
           <label className="text-[12px] font-bold tracking-[0.08em] text-[#596b5d]">
-            SEARCH RADIUS
+            {t("SEARCH RADIUS")}
             <select
               value={radiusKm}
               onChange={(event) => setRadiusKm(Number(event.target.value))}
-              aria-label="Search radius"
+              aria-label={t("Search radius")}
               className="mt-1.5 h-11 rounded-xl border border-[#dfe5dc] bg-white px-3.5 text-[13px] font-medium tracking-normal text-[#303b32] outline-none focus:border-[#77947b] focus:ring-4 focus:ring-[#56745d]/10"
             >
               {[
-                { radius: 10, label: "City · 10 km" },
-                { radius: 25, label: "Nearby · 25 km" },
-                { radius: 50, label: "District · 50 km" },
-                { radius: 100, label: "Wide region · 100 km" },
+                { radius: 10, label: t("City · 10 km") },
+                { radius: 25, label: t("Nearby · 25 km") },
+                { radius: 50, label: t("District · 50 km") },
+                { radius: 100, label: t("Wide region · 100 km") },
               ].map(({ radius, label }) => (
                 <option key={radius} value={radius}>{label}</option>
               ))}
@@ -613,7 +617,7 @@ export function TravelAssistant({
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[13px] font-bold text-white shadow-[0_8px_18px_rgba(53,94,77,0.16)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] disabled:opacity-50"
           >
             {placesLoading ? <LoaderCircle size={14} className="animate-spin" /> : <MapPin size={14} />}
-            Find nearby places
+            {t("Find nearby places")}
           </button>
         </form>
         </FadeIn>
@@ -624,10 +628,10 @@ export function TravelAssistant({
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#56745d]">
-                  LIVE NEARBY DISCOVERY
+                  {t("LIVE NEARBY DISCOVERY")}
                 </p>
                 <h2 className="mt-1 text-[21px] font-bold text-[#303b32]">
-                  Explore {placeResults.destination.name}
+                  {t("Explore")} {placeResults.destination.name}
                 </h2>
               </div>
               <div className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl bg-[#f4f6f1] p-1">
@@ -661,16 +665,16 @@ export function TravelAssistant({
                         <div className="p-3">
                           <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#56745d]">
                             {discoveryCategory === "attractions"
-                              ? "Tourist spot"
+                              ? t("Tourist spot")
                               : discoveryCategory === "rest_stops"
-                                ? "Restaurant"
+                                ? t("Restaurant")
                                 : discoveryCategory === "hotels"
-                                  ? "Hotel"
+                                  ? t("Hotel")
                                   : discoveryCategory === "transport"
-                                    ? "Rest stop or transport"
+                                    ? t("Rest stop or transport")
                                     : discoveryCategory === "road_stops"
-                                      ? "Rest stop or service"
-                                      : place.types[0]?.replaceAll("_", " ") ?? "Nearby place"}
+                                      ? t("Rest stop or service")
+                                      : t(place.types[0]?.replaceAll("_", " ") ?? "Nearby place")}
                           </p>
                           <h3 className="mt-1 text-[14px] font-bold text-[#303b32]">
                             {place.name}
@@ -703,7 +707,7 @@ export function TravelAssistant({
                               rel="noreferrer"
                               className="mt-2 inline-flex items-center gap-1 text-[12px] font-bold text-[#355e4d]"
                             >
-                              Open map <ExternalLink size={9} />
+                              {t("Open map")} <ExternalLink size={9} />
                             </a>
                           )}
                         </div>
@@ -773,9 +777,9 @@ export function TravelAssistant({
           <div className="flex items-center justify-between border-b border-[#e9eee7] px-4 py-4 sm:px-6">
             <div className="flex items-center gap-2">
               <Bot size={16} className="text-[#56745d]" />
-              <span className="text-[14px] font-bold text-[#303b32]">Travel agency manager</span>
+              <span className="text-[14px] font-bold text-[#303b32]">{t("Travel agency manager")}</span>
             </div>
-            <span className="text-[12px] font-semibold text-[#657267]">Local Qwen assistant</span>
+            <span className="text-[12px] font-semibold text-[#657267]">{t("Local Qwen assistant")}</span>
           </div>
 
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5" aria-live="polite">
@@ -785,12 +789,10 @@ export function TravelAssistant({
                   <Bot size={22} />
                 </span>
                 <h2 className="mt-4 text-[20px] font-bold text-[#303b32]">
-                  Plan around real places
+                  {t("Plan around real places")}
                 </h2>
                 <p className="mt-2 text-[14px] leading-6 text-[#657267]">
-                  Set a destination to load nearby listings, then ask for tourist
-                  spots or local finds. I will not make up places; maps and
-                  matching licensed photos appear with recommendations when available.
+                  {t("Set a destination to load nearby listings, then ask for tourist spots or local finds. I will not make up places; maps and matching licensed photos appear with recommendations when available.")}
                 </p>
               </div>
             )}
@@ -871,7 +873,7 @@ export function TravelAssistant({
             {sending && (
               <p className="flex items-center gap-2 pl-9 text-[12px] text-[#657267]">
                 <LoaderCircle size={13} className="animate-spin" />
-                Checking nearby listings…
+                {t("Checking nearby listings…")}
               </p>
             )}
             <div ref={messagesEnd} />
@@ -879,7 +881,7 @@ export function TravelAssistant({
 
           {(placesError || chatError) && (
             <p role="alert" className="border-t border-[#f1dfd7] bg-[#fff9f6] px-4 py-2.5 text-[12px] leading-5 text-[#96564b]">
-              {placesError || chatError}
+              {t(placesError || chatError || "")}
             </p>
           )}
           <form onSubmit={handleMessageSubmit} className="flex gap-2 border-t border-[#e9eee7] p-3 sm:p-4">
@@ -888,19 +890,19 @@ export function TravelAssistant({
               onChange={(event) => setQuestion(event.target.value)}
               placeholder={
                 placesLoading
-                  ? "Loading nearby places…"
+                  ? t("Loading nearby places…")
                   : destination.trim()
-                    ? "Ask about places nearby…"
-                    : "Enter a destination to start chatting"
+                    ? t("Ask about places nearby…")
+                    : t("Enter a destination to start chatting")
               }
-              aria-label="Ask the travel assistant"
+              aria-label={t("Ask the travel assistant")}
               disabled={!destination.trim() || placesLoading || sending}
               className="h-12 min-w-0 flex-1 rounded-xl border border-[#dfe5dc] px-3.5 text-[14px] outline-none transition focus:border-[#77947b] focus:ring-4 focus:ring-[#56745d]/10 disabled:bg-[#f6f7f4]"
             />
             <button
               type="submit"
               disabled={!destination.trim() || placesLoading || sending || !question.trim()}
-              aria-label="Send message"
+              aria-label={t("Send message")}
               className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#355e4d] text-white shadow-[0_8px_18px_rgba(53,94,77,0.16)] transition hover:-translate-y-0.5 hover:bg-[#294b3d] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Send size={15} />

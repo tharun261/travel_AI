@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import { ScrollProgress } from "@/components/scroll-motion";
+import { AppProviders } from "@/components/app-providers";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
@@ -25,8 +26,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${poppins.variable} h-full antialiased`}
     >
       <body className="min-h-full">
-        <ScrollProgress />
-        {children}
+        <AppProviders>
+          <ScrollProgress />
+          {children}
+        </AppProviders>
       </body>
     </html>
   );

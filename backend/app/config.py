@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     frontend_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     lesser_known_max_reviews: int = 500
     request_timeout_seconds: float = 20.0
+    auth_database_path: Path = BACKEND_ROOT / "travelmate.sqlite3"
 
     @property
     def allowed_frontend_origins(self) -> list[str]:

@@ -53,6 +53,7 @@ import {
   type TripPlanRequest,
 } from "@/lib/backend-api";
 import { saveTrip } from "@/lib/trip-storage";
+import { useTranslation } from "@/lib/translations";
 import { SiteHeader } from "@/components/site-header";
 import {
   FadeIn,
@@ -66,6 +67,7 @@ export function TravelMateDashboard({
   initialDestination?: string;
 }) {
   const shouldReduceMotion = useReducedMotion();
+  const { t, language } = useTranslation();
   const [origin, setOrigin] = useState("New Delhi");
   const [destination, setDestination] = useState(initialDestination);
   const [duration, setDuration] = useState("3");
@@ -84,12 +86,15 @@ export function TravelMateDashboard({
   const [tripStorageError, setTripStorageError] = useState<string | null>(null);
 
   const formattedDate = selectedDate
-    ? selectedDate.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "Choose a date";
+    ? selectedDate.toLocaleDateString(
+        language === "hi" ? "hi-IN" : language === "ta" ? "ta-IN" : "en-IN",
+        {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        },
+      )
+    : t("Choose a date");
   const heroContainerVariants: Variants = {
     hidden: {},
     visible: {
@@ -113,11 +118,11 @@ export function TravelMateDashboard({
   const tripSummary: { icon: LucideIcon; value: string }[] = [
     {
       icon: CalendarDays,
-      value: `${duration} ${duration === "1" ? "day" : "days"}`,
+      value: `${duration} ${t(duration === "1" ? "day" : "days")}`,
     },
     {
       icon: Users,
-      value: `${travelers} ${travelers === "1" ? "traveler" : "travelers"}`,
+      value: `${travelers} ${t(travelers === "1" ? "traveler" : "travelers")}`,
     },
     { icon: Wallet, value: `₹${budget || "—"}` },
   ];
@@ -148,12 +153,12 @@ export function TravelMateDashboard({
     setTripError(null);
     setTripStorageError(null);
     if (!origin.trim() || !destination.trim()) {
-      setTripError("Add both a starting point and a destination.");
+      setTripError(t("Add both a starting point and a destination."));
       return;
     }
     const budgetInr = Number(budget.replace(/[^\d]/g, ""));
     if (!Number.isSafeInteger(budgetInr) || budgetInr < 1) {
-      setTripError("Enter a budget greater than ₹0 to create your itinerary.");
+      setTripError(t("Enter a budget greater than ₹0 to create your itinerary."));
       return;
     }
 
@@ -190,14 +195,14 @@ export function TravelMateDashboard({
         });
       } catch {
         setTripStorageError(
-          "Your plan was generated, but this browser couldn't save it to My Trips.",
+          t("Your plan was generated, but this browser couldn't save it to My Trips."),
         );
       }
     } catch (error) {
       setTripError(
         error instanceof Error
           ? error.message
-          : "Could not generate an itinerary. Please try again.",
+          : t("Could not generate an itinerary. Please try again."),
       );
     } finally {
       setIsGenerating(false);
@@ -239,18 +244,17 @@ export function TravelMateDashboard({
             <motion.div variants={heroItemVariants}>
             <Badge className="mb-5 gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.16em] text-white backdrop-blur-md hover:bg-white/10">
               <Sparkles size={12} />
-              LET’S FIND YOUR NEXT PLACE
+              {t("LET’S FIND YOUR NEXT PLACE")}
             </Badge>
             </motion.div>
             <motion.div variants={heroItemVariants}>
             <h1 className="max-w-[610px] text-[38px] leading-[1.08] font-semibold tracking-[-0.055em] sm:text-[48px] lg:text-[54px]">
-              Where are you going?
+              {t("Where are you going?")}
             </h1>
             </motion.div>
             <motion.div variants={heroItemVariants}>
             <p className="mt-4 max-w-[420px] text-[14px] leading-6 text-white/75 sm:text-[15px]">
-              Share where you’re starting, who’s coming, and what you love. We’ll
-              turn it into a thoughtful day-by-day travel plan.
+              {t("Share where you’re starting, who’s coming, and what you love. We’ll turn it into a thoughtful day-by-day travel plan.")}
             </p>
             </motion.div>
             <motion.div variants={heroItemVariants}>
@@ -259,11 +263,11 @@ export function TravelMateDashboard({
                 href="/plan"
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-bold text-[#355e4d] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#f1f5ed]"
               >
-                Plan a trip <ArrowRight size={16} />
+                {t("Plan a trip")} <ArrowRight size={16} />
               </Link>
               <span className="inline-flex items-center gap-2 text-[12px] font-medium text-white/70">
                 <Compass size={14} className="text-white/75" />
-                Made around your pace and interests
+                {t("Made around your pace and interests")}
               </span>
             </div>
             </motion.div>
@@ -274,8 +278,8 @@ export function TravelMateDashboard({
                 <Compass size={18} className="text-[#d7e3cf]" />
               </span>
               <div>
-                <p className="text-[11px] font-medium text-white/65">Take the scenic route</p>
-                <p className="mt-0.5 text-[13px] font-semibold">Make room to wander</p>
+                <p className="text-[11px] font-medium text-white/65">{t("Take the scenic route")}</p>
+                <p className="mt-0.5 text-[13px] font-semibold">{t("Make room to wander")}</p>
               </div>
             </div>
           </div>
@@ -284,13 +288,12 @@ export function TravelMateDashboard({
 
         {view === "planner" && (
           <div className="mx-auto max-w-[900px] pt-8 sm:pt-12">
-            <p className="section-eyebrow">YOUR NEXT JOURNEY</p>
+            <p className="section-eyebrow">{t("YOUR NEXT JOURNEY")}</p>
             <h1 className="mt-2 text-[32px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[42px]">
-              Where are you going?
+              {t("Where are you going?")}
             </h1>
             <p className="mt-2 max-w-[620px] text-[13px] leading-6 text-[#777f76]">
-              Add your route, group size, budget, and interests. Qwen will shape
-              them into a practical first-draft itinerary.
+              {t("Add your route, group size, budget, and interests. Qwen will shape them into a practical first-draft itinerary.")}
             </p>
           </div>
         )}
@@ -310,15 +313,15 @@ export function TravelMateDashboard({
                     <Sparkles size={16} />
                   </span>
                   <CardTitle className="text-[18px] font-bold tracking-[-0.035em] text-[#28352f] sm:text-[20px]">
-                    Where to next?
+                    {t("Where to next?")}
                   </CardTitle>
                 </div>
                 <CardDescription className="ml-10 mt-1 text-[12px]">
-                  Your trip, your way. We’ll figure out the rest.
+                  {t("Your trip, your way. We’ll figure out the rest.")}
                 </CardDescription>
               </div>
               <Badge className="hidden rounded-full border border-[#dfe8dc] bg-[#f5f8f2] px-3 py-1.5 text-[10px] font-semibold text-[#59765f] sm:inline-flex">
-                <Sparkles size={12} className="mr-1" /> Thoughtfully planned
+                <Sparkles size={12} className="mr-1" /> {t("Thoughtfully planned")}
               </Badge>
             </CardHeader>
             <CardContent className="px-5 pb-6 pt-5 sm:px-8 sm:pb-7">
@@ -329,20 +332,20 @@ export function TravelMateDashboard({
                       <span className="field-icon text-[#5b7863]">
                         <MapPin size={14} />
                       </span>
-                      FROM
+                      {t("FROM")}
                     </label>
                     <Input
                       id="origin"
                       value={origin}
                       onChange={(event) => setOrigin(event.target.value)}
                       className="h-10 border-0 bg-transparent px-1 text-[13px] font-semibold text-[#292b44] shadow-none focus-visible:ring-0"
-                      placeholder="Starting location"
+                      placeholder={t("Starting location")}
                       required
                     />
                     <button
                       type="button"
                       onClick={swapLocations}
-                      aria-label="Swap starting location and destination"
+                      aria-label={t("Swap starting location and destination")}
                       className="absolute -right-[22px] top-[35px] z-10 hidden size-8 items-center justify-center rounded-full border border-[#ececf3] bg-white text-[#777a91] shadow-sm transition hover:border-[#cbc7ff] hover:text-[#5c50de] lg:flex"
                     >
                       <ArrowDownUp size={14} />
@@ -353,14 +356,14 @@ export function TravelMateDashboard({
                       <span className="field-icon text-[#ee8c78]">
                         <MapPin size={14} />
                       </span>
-                      TO
+                      {t("TO")}
                     </label>
                     <Input
                       id="destination"
                       value={destination}
                       onChange={(event) => setDestination(event.target.value)}
                       className="h-10 border-0 bg-transparent px-1 text-[13px] font-semibold text-[#292b44] shadow-none focus-visible:ring-0"
-                      placeholder="Where do you want to go?"
+                      placeholder={t("Where do you want to go?")}
                       required
                     />
                   </div>
@@ -369,7 +372,7 @@ export function TravelMateDashboard({
                       <span className="field-icon text-[#e5a84f]">
                         <CalendarDays size={14} />
                       </span>
-                      DURATION
+                      {t("DURATION")}
                     </label>
                     <Select value={duration} onValueChange={(value) => value && setDuration(value)}>
                       <SelectTrigger
@@ -381,7 +384,7 @@ export function TravelMateDashboard({
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 7, 10, 14].map((days) => (
                           <SelectItem key={days} value={String(days)}>
-                            {days} {days === 1 ? "day" : "days"}
+                            {days} {t(days === 1 ? "day" : "days")}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -392,7 +395,7 @@ export function TravelMateDashboard({
                       <span className="field-icon text-[#60a78d]">
                         <Users size={14} />
                       </span>
-                      TRAVELERS
+                      {t("TRAVELERS")}
                     </label>
                     <Select value={travelers} onValueChange={(value) => value && setTravelers(value)}>
                       <SelectTrigger
@@ -404,7 +407,7 @@ export function TravelMateDashboard({
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 6, 8].map((count) => (
                           <SelectItem key={count} value={String(count)}>
-                            {count} {count === 1 ? "traveler" : "travelers"}
+                            {count} {t(count === 1 ? "traveler" : "travelers")}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -415,7 +418,7 @@ export function TravelMateDashboard({
                       <span className="field-icon text-[#5b7863]">
                         <Wallet size={14} />
                       </span>
-                      TOTAL BUDGET
+                      {t("TOTAL BUDGET")}
                     </label>
                     <div className="flex h-10 items-center gap-1">
                       <span className="pl-1 text-[13px] font-bold text-[#888ba0]">₹</span>
@@ -428,7 +431,7 @@ export function TravelMateDashboard({
                         }
                         className="h-10 border-0 bg-transparent px-1 text-[13px] font-semibold text-[#292b44] shadow-none focus-visible:ring-0"
                         placeholder="35,000"
-                        aria-label="Total budget in Indian rupees"
+                        aria-label={t("Total budget in Indian rupees")}
                       />
                     </div>
                   </div>
@@ -437,7 +440,7 @@ export function TravelMateDashboard({
                 <div className="mt-5 flex flex-col gap-4 border-t border-[#f0f0f5] pt-5 lg:flex-row lg:items-end lg:justify-between">
                   <div className="min-w-0">
                     <p className="mb-2.5 text-[10px] font-bold tracking-[0.14em] text-[#9295a8]">
-                      WHAT ARE YOU IN THE MOOD FOR?
+                      {t("WHAT ARE YOU IN THE MOOD FOR?")}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {tripPreferences.map((preference) => {
@@ -455,7 +458,7 @@ export function TravelMateDashboard({
                             }`}
                           >
                             {selected && <Check size={11} className="mr-1 inline" />}
-                            {preference}
+                            {t(preference)}
                           </button>
                         );
                       })}
@@ -471,9 +474,9 @@ export function TravelMateDashboard({
                         </Button>
                         <DialogContent className="w-auto max-w-[calc(100%-2rem)] rounded-2xl p-4 sm:max-w-[380px]">
                           <DialogHeader>
-                            <DialogTitle>When would you like to go?</DialogTitle>
+                            <DialogTitle>{t("When would you like to go?")}</DialogTitle>
                             <DialogDescription>
-                              Pick a start date for your trip.
+                              {t("Pick a start date for your trip.")}
                             </DialogDescription>
                           </DialogHeader>
                           <Calendar
@@ -499,7 +502,7 @@ export function TravelMateDashboard({
                   ) : (
                     <Sparkles size={16} />
                   )}
-                  {isGenerating ? "Planning your trip…" : "Generate my itinerary"}
+                  {isGenerating ? t("Planning your trip…") : t("Generate my itinerary")}
                     <ArrowRight size={15} />
                   </Button>
                 </div>
@@ -526,12 +529,12 @@ export function TravelMateDashboard({
                 <Bot size={23} />
               </span>
               <div>
-                <p className="text-[10px] font-bold tracking-[0.15em] text-white/60">A LOCAL PLAN, WITH A LITTLE HELP</p>
+                <p className="text-[10px] font-bold tracking-[0.15em] text-white/60">{t("A LOCAL PLAN, WITH A LITTLE HELP")}</p>
                 <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.04em] sm:text-[23px]">
-                  Got a question? Just ask.
+                  {t("Got a question? Just ask.")}
                 </h2>
                 <p className="mt-1.5 max-w-[460px] text-[12px] leading-5 text-white/70">
-                  Ask about nearby stays, getting around, or making room for a slower day.
+                  {t("Ask about nearby stays, getting around, or making room for a slower day.")}
                 </p>
               </div>
             </div>
@@ -539,7 +542,7 @@ export function TravelMateDashboard({
               href={assistantHref}
               className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-[12px] font-bold text-[#355e4d] transition hover:-translate-y-0.5 hover:bg-[#f1f5ed] hover:shadow-[0_8px_20px_rgba(0,0,0,0.12)]"
             >
-              <Bot size={15} /> Chat with the assistant <ArrowRight size={14} />
+              <Bot size={15} /> {t("Chat with the assistant")} <ArrowRight size={14} />
             </Link>
           </FadeIn>
         </section>
@@ -547,10 +550,10 @@ export function TravelMateDashboard({
         <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#e9eaf1] pt-6 text-center sm:flex-row sm:text-left">
           <div className="flex items-center gap-2 text-[11px] font-bold tracking-[-0.04em] text-[#5c5b73]">
             <Compass size={15} className="text-[#695fe5]" /> TRAVELMATE AI
-            <span className="font-normal tracking-normal text-[#9a9cac]">· Made for the way you wander.</span>
+            <span className="font-normal tracking-normal text-[#9a9cac]">· {t("Made for the way you wander.")}</span>
           </div>
           <p className="text-[10px] text-[#9a9cac]">
-            Thoughtful trips start with a little curiosity.
+            {t("Thoughtful trips start with a little curiosity.")}
           </p>
         </footer>
           </>
@@ -565,17 +568,17 @@ export function TravelMateDashboard({
                 <Sparkles size={21} />
               </span>
               <DialogTitle className="text-[22px] font-bold tracking-[-0.045em] text-[#28352f]">
-                {tripPlan?.itinerary.title ?? "Your trip is taking shape"}
+                {tripPlan?.itinerary.title ?? t("Your trip is taking shape")}
               </DialogTitle>
               <DialogDescription className="mt-1 text-[12px] leading-5 text-[#737d72]">
-                A first draft shaped around your route, timing, budget, and travel style.
+                {t("A first draft shaped around your route, timing, budget, and travel style.")}
               </DialogDescription>
             </DialogHeader>
           </div>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7">
             <div className="flex items-center justify-between rounded-2xl border border-[#eeeef4] bg-white p-3.5">
               <div>
-                <p className="text-[9px] font-bold tracking-[0.14em] text-[#999bad]">YOUR ROUTE</p>
+                <p className="text-[9px] font-bold tracking-[0.14em] text-[#999bad]">{t("YOUR ROUTE")}</p>
                 <p className="mt-1.5 flex items-center gap-2 text-[13px] font-semibold text-[#34364c]">
                   {origin} <Plane size={13} className="text-[#718a68]" /> {destination}
                 </p>
@@ -594,9 +597,9 @@ export function TravelMateDashboard({
             </div>
             <p className="text-[11px] leading-5 text-[#777f76]">
               {preferences.length
-                ? `Interests: ${preferences.join(", ")}`
-                : "No specific interests selected"}
-              {selectedDate ? ` · Starting ${formattedDate}.` : "."}
+                ? `${t("Interests:")} ${preferences.map(t).join(", ")}`
+                : t("No specific interests selected")}
+              {selectedDate ? ` · ${t("Starting")} ${formattedDate}.` : "."}
             </p>
             {isGenerating && (
               <div
@@ -605,7 +608,7 @@ export function TravelMateDashboard({
                 aria-live="polite"
               >
                 <LoaderCircle size={18} className="shrink-0 animate-spin text-[#56745d]" />
-                <span>Qwen is arranging the days around your preferences. This can take a little while.</span>
+                <span>{t("Qwen is arranging the days around your preferences. This can take a little while.")}</span>
               </div>
             )}
             {tripError && (
@@ -620,7 +623,7 @@ export function TravelMateDashboard({
                   onClick={() => void generateTripPlan()}
                   className="mt-3 h-9 rounded-lg bg-[#355e4d] px-3 text-[11px] font-semibold text-white hover:bg-[#294b3d]"
                 >
-                  Try again <ArrowRight size={13} />
+                  {t("Try again")} <ArrowRight size={13} />
                 </Button>
               </div>
             )}
@@ -636,7 +639,7 @@ export function TravelMateDashboard({
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[15px] font-bold tracking-[-0.02em] text-[#303b32]">
-                    Your day-by-day plan
+                    {t("Your day-by-day plan")}
                   </h3>
                   <Badge className="rounded-full border border-[#dfe8dc] bg-[#f5f8f2] text-[9px] font-semibold text-[#59765f]">
                     Ollama · {tripPlan.model}
@@ -695,13 +698,13 @@ export function TravelMateDashboard({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <section className="rounded-2xl border border-[#e9e7df] bg-[#f8f8f3] p-4">
-                    <h4 className="text-[11px] font-bold text-[#3d463f]">Budget guidance</h4>
+                    <h4 className="text-[11px] font-bold text-[#3d463f]">{t("Budget guidance")}</h4>
                     <p className="mt-2 text-[11px] leading-5 text-[#737b72]">
                       {tripPlan.itinerary.budget_guidance}
                     </p>
                   </section>
                   <section className="rounded-2xl border border-[#e9e7df] bg-[#f8f8f3] p-4">
-                    <h4 className="text-[11px] font-bold text-[#3d463f]">Before you go</h4>
+                    <h4 className="text-[11px] font-bold text-[#3d463f]">{t("Before you go")}</h4>
                     <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-5 text-[#737b72]">
                       {tripPlan.itinerary.practical_tips.map((tip) => (
                         <li key={tip}>{tip}</li>
@@ -722,7 +725,7 @@ export function TravelMateDashboard({
               onClick={() => setTripDialogOpen(false)}
               className="h-10 rounded-xl border-[#e5e2d9] text-[12px] font-semibold text-[#596158]"
             >
-              {tripPlan ? "Done" : "Keep exploring"}
+              {tripPlan ? t("Done") : t("Keep exploring")}
             </Button>
           </DialogFooter>
         </DialogContent>

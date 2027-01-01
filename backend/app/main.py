@@ -2,9 +2,18 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_SECONDS,
+    AuthError,
+    AuthStore,
+    AuthenticatedUser,
+    LoginRequest,
+    SignUpRequest,
+)
 from app.config import Settings, get_settings
 from app.geoapify import GeoapifyError, GeoapifyPlacesService
 from app.ollama import OllamaError, OllamaService
@@ -48,7 +57,7 @@ def create_app(
     application.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.allowed_frontend_origins,
-        allow_credentials=False,
+        allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
@@ -69,6 +78,82 @@ def create_app(
                 "ollama_base_url": configured.ollama_base_url,
             },
         }
+
+    @application.post(
+        "/api/auth/signup",
+        response_model=AuthenticatedUser,
+        status_code=201,
+    )
+    def sign_up(
+        body: SignUpRequest,
+        request: Request,
+        response: Response,
+    ) -> AuthenticatedUser:
+        store = AuthStore(request.app.state.settings.auth_database_path)
+        try:
+            user, token = store.sign_up(body)
+        except AuthError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=error.detail
+            ) from error
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="lax",
+            max_age=SESSION_TTL_SECONDS,
+            path="/",
+        )
+        return user
+
+    @application.post(
+        "/api/auth/login", response_model=AuthenticatedUser
+    )
+    def sign_in(
+        body: LoginRequest,
+        request: Request,
+        response: Response,
+    ) -> AuthenticatedUser:
+        store = AuthStore(request.app.state.settings.auth_database_path)
+        try:
+            user, token = store.sign_in(body.identifier, body.password)
+        except AuthError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=error.detail
+            ) from error
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="lax",
+            max_age=SESSION_TTL_SECONDS,
+            path="/",
+        )
+        return user
+
+    @application.get("/api/auth/me", response_model=AuthenticatedUser)
+    def current_user(request: Request) -> AuthenticatedUser:
+        store = AuthStore(request.app.state.settings.auth_database_path)
+        user = store.get_user(request.cookies.get(SESSION_COOKIE_NAME))
+        if user is None:
+            raise HTTPException(status_code=401, detail="Sign in required.")
+        return user
+
+    @application.post("/api/auth/logout", status_code=204)
+    def sign_out(request: Request, response: Response) -> Response:
+        store = AuthStore(request.app.state.settings.auth_database_path)
+        store.sign_out(request.cookies.get(SESSION_COOKIE_NAME))
+        response.delete_cookie(
+            key=SESSION_COOKIE_NAME,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="lax",
+            path="/",
+        )
+        response.status_code = 204
+        return response
 
     @application.get(
         "/api/places/search", response_model=PlaceSearchResponse

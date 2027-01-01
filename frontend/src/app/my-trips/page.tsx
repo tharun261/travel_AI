@@ -14,6 +14,7 @@ import {
   Utensils,
   Users,
 } from "lucide-react";
+import { useTranslation } from "@/lib/translations";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,6 +39,7 @@ function TripPlaceCard({
   place: PlaceSummary;
   icon: typeof Hotel;
 }) {
+  const { t } = useTranslation();
   return (
     <article className="rounded-xl border border-[#ecebe4] bg-white p-3.5">
       <div className="flex items-start gap-2.5">
@@ -49,11 +51,11 @@ function TripPlaceCard({
             {place.name}
           </h4>
           <p className="mt-1 text-[12px] leading-5 text-[#657267]">
-            {place.address || "Address unavailable"}
+            {place.address || t("Address unavailable")}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#596b5d]">
             {place.rating == null ? (
-              <span>Rating unavailable</span>
+              <span>{t("Rating unavailable")}</span>
             ) : (
               <span className="inline-flex items-center gap-1">
                 <Star size={11} className="text-[#e5a938]" fill="currentColor" />
@@ -65,14 +67,14 @@ function TripPlaceCard({
             )}
             {place.price_level && (
               <span>
-                Price: {place.price_level.replace(/^PRICE_LEVEL_/, "").replaceAll("_", " ").toLowerCase()}
+                {t("Price")}: {place.price_level.replace(/^PRICE_LEVEL_/, "").replaceAll("_", " ").toLowerCase()}
               </span>
             )}
             {place.distance_meters != null && (
               <span>
                 {place.distance_meters < 1000
-                  ? `${place.distance_meters} m away`
-                  : `${(place.distance_meters / 1000).toFixed(1)} km away`}
+                  ? `${place.distance_meters} ${t("m away")}`
+                  : `${(place.distance_meters / 1000).toFixed(1)} ${t("km away")}`}
               </span>
             )}
           </div>
@@ -89,7 +91,7 @@ function TripPlaceCard({
           {place.opening_hours && (
             <details className="mt-2 text-[12px] text-[#596b5d]">
               <summary className="cursor-pointer font-semibold">
-                Listed opening hours
+              {t("Listed opening hours")}
               </summary>
               <p className="mt-1 whitespace-pre-line leading-4">
                 {place.opening_hours}
@@ -102,7 +104,7 @@ function TripPlaceCard({
                 href={`tel:${place.national_phone_number}`}
                 className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
               >
-                <Phone size={10} /> Call
+                <Phone size={10} /> {t("Call")}
               </a>
             )}
             {(place.google_maps_uri || place.map_uri) && (
@@ -112,7 +114,7 @@ function TripPlaceCard({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
               >
-                Map <ExternalLink size={10} />
+                {t("Map")} <ExternalLink size={10} />
               </a>
             )}
             {place.website_uri && (
@@ -122,7 +124,7 @@ function TripPlaceCard({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#355e4d] hover:underline"
               >
-                Website <ExternalLink size={10} />
+                {t("Website")} <ExternalLink size={10} />
               </a>
             )}
           </div>
@@ -139,6 +141,7 @@ function SavedTripNearby({
   origin: string;
   destination: string;
 }) {
+  const { t } = useTranslation();
   const [results, setResults] = useState<PlaceSearchResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -258,14 +261,14 @@ function SavedTripNearby({
   return (
     <section className="mt-5 border-t border-[#ecebe4] pt-5">
       <div className="mb-3">
-        <p className="section-eyebrow">EXPLORE THIS DESTINATION</p>
+        <p className="section-eyebrow">{t("EXPLORE THIS DESTINATION")}</p>
         <h3 className="mt-1 text-[14px] font-semibold text-[#303b32]">
-          Driving route, restaurants & nearby hotels
+          {t("Driving route, restaurants & nearby hotels")}
         </h3>
       </div>
       {loading ? (
         <p className="rounded-xl bg-[#fafaf7] px-4 py-3 text-[12px] text-[#657267]">
-          Finding nearby places…
+          {t("Finding nearby places…")}
         </p>
       ) : error ? (
         <p
@@ -287,20 +290,20 @@ function SavedTripNearby({
           />
           {routeLoading ? (
             <p className="mt-2 text-[12px] text-[#657267]">
-              Loading the driving route from {origin}…
+              {t("Loading the driving route from")} {origin}…
             </p>
           ) : routeError ? (
             <p
               role="alert"
               className="mt-2 text-[12px] text-[#9a5147]"
             >
-              Driving route unavailable: {routeError}
+              {t("Driving route unavailable:")} {t(routeError)}
             </p>
           ) : null}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <section aria-label={`Restaurants near ${destination}`}>
+            <section aria-label={`${t("Restaurants")} ${t("near")} ${destination}`}>
               <h4 className="mb-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#303b32]">
-                <Utensils size={13} /> Restaurants & cafes
+                <Utensils size={13} /> {t("Restaurants & cafes")}
               </h4>
               {restaurants.length ? (
                 <div className="space-y-2">
@@ -314,13 +317,13 @@ function SavedTripNearby({
                 </div>
               ) : (
                 <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[12px] text-[#657267]">
-                  No restaurant listings were found nearby.
+                  {t("No restaurant listings were found nearby.")}
                 </p>
               )}
             </section>
-            <section aria-label={`Hotels near ${destination}`}>
+            <section aria-label={`${t("Hotels")} ${t("near")} ${destination}`}>
               <h4 className="mb-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#303b32]">
-                <Hotel size={13} /> Nearby hotels
+                <Hotel size={13} /> {t("Nearby hotels")}
               </h4>
               {hotels.length ? (
                 <div className="space-y-2">
@@ -334,15 +337,13 @@ function SavedTripNearby({
                 </div>
               ) : (
                 <p className="rounded-xl bg-[#fafaf7] px-3 py-3 text-[12px] text-[#657267]">
-                  No hotel listings were found nearby.
+                  {t("No hotel listings were found nearby.")}
                 </p>
               )}
             </section>
           </div>
           <p className="mt-3 text-[12px] leading-5 text-[#657267]">
-            Room availability and prices are not checked. Listed hours and
-            service options can change; confirm with the restaurant before
-            visiting.
+            {t("Room availability and prices are not checked. Listed hours and service options can change; confirm with the restaurant before visiting.")}
           </p>
         </>
       ) : null}
@@ -351,6 +352,7 @@ function SavedTripNearby({
 }
 
 export default function MyTripsPage() {
+  const { t } = useTranslation();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [storageError, setStorageError] = useState<string | null>(null);
 
@@ -367,7 +369,7 @@ export default function MyTripsPage() {
       setTrips((current) => current.filter((trip) => trip.id !== id));
       setStorageError(null);
     } catch {
-      setStorageError("This trip could not be removed from this browser.");
+      setStorageError(t("This trip could not be removed from this browser."));
     }
   }
 
@@ -376,22 +378,21 @@ export default function MyTripsPage() {
       <SiteHeader />
       <div className="mx-auto max-w-[1080px] px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
         <FadeIn>
-          <p className="section-eyebrow">YOUR TRAVEL NOTES</p>
+          <p className="section-eyebrow">{t("YOUR TRAVEL NOTES")}</p>
           <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h1 className="text-[36px] font-semibold tracking-[-0.05em] text-[#28352d] sm:text-[48px]">
-                My Trips
+                {t("My Trips")}
               </h1>
               <p className="mt-2 max-w-[620px] text-[15px] leading-7 text-[#657267]">
-                Your saved itineraries are ready whenever you want to revisit
-                the details or pick up planning.
+                {t("Your saved itineraries are ready whenever you want to revisit the details or pick up planning.")}
               </p>
             </div>
             <Link
               href="/plan"
               className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[13px] font-semibold text-white shadow-[0_8px_18px_rgba(53,94,77,0.16)] transition hover:-translate-y-0.5 hover:bg-[#294b3d]"
             >
-              Plan another trip <ArrowRight size={15} />
+              {t("Plan another trip")} <ArrowRight size={15} />
             </Link>
           </div>
         </FadeIn>
@@ -412,17 +413,16 @@ export default function MyTripsPage() {
               <MapPin size={22} />
             </span>
             <h2 className="mt-4 text-[21px] font-semibold text-[#303b32]">
-              Your next trip starts here
+              {t("Your next trip starts here")}
             </h2>
             <p className="mx-auto mt-2 max-w-[440px] text-[14px] leading-6 text-[#657267]">
-              Generate a personalized plan and it will be saved here on this
-              device.
+              {t("Generate a personalized plan and it will be saved here on this device.")}
             </p>
             <Link
               href="/plan"
               className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#355e4d] px-5 text-[13px] font-semibold text-white transition hover:bg-[#294b3d]"
             >
-              Start planning <ArrowRight size={14} />
+              {t("Start planning")} <ArrowRight size={14} />
             </Link>
           </section>
           </FadeIn>
@@ -438,7 +438,7 @@ export default function MyTripsPage() {
                     <div className="min-w-0">
                       <p className="section-eyebrow">
                         {trip.request.destination} · {trip.request.duration_days}{" "}
-                        {trip.request.duration_days === 1 ? "DAY" : "DAYS"}
+                        {t(trip.request.duration_days === 1 ? "DAY" : "DAYS")}
                       </p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-[#303b32]">
                         {trip.response.itinerary.title}
@@ -448,15 +448,15 @@ export default function MyTripsPage() {
                       </p>
                       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12px] font-medium text-[#596b5d]">
                         <span className="inline-flex items-center gap-1.5">
-                          <MapPin size={12} /> {trip.request.origin} to{" "}
+                          <MapPin size={12} />                           {trip.request.origin} {t("to")}{" "}
                           {trip.request.destination}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Users size={12} /> {trip.request.travelers}{" "}
-                          {trip.request.travelers === 1 ? "traveler" : "travelers"}
+                          {t(trip.request.travelers === 1 ? "traveler" : "travelers")}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <CalendarDays size={12} /> Budget cap ₹
+                          <CalendarDays size={12} /> {t("Budget cap")} ₹
                           {trip.request.budget_inr.toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -465,10 +465,10 @@ export default function MyTripsPage() {
                       type="button"
                       variant="outline"
                       onClick={() => deleteTrip(trip.id)}
-                      aria-label={`Remove ${trip.request.destination} trip`}
+                      aria-label={`${t("Remove")} ${trip.request.destination} ${t("trip")}`}
                       className="h-10 w-fit shrink-0 rounded-lg border-[#e8dfd9] text-[13px] text-[#894d42] hover:bg-[#fff7f4]"
                     >
-                      <Trash2 size={14} /> Remove
+                      <Trash2 size={14} /> {t("Remove")}
                     </Button>
                   </div>
 
@@ -479,7 +479,7 @@ export default function MyTripsPage() {
                         className="rounded-xl border border-[#e5e9e1] bg-[#f7f9f5] p-4"
                       >
                         <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#56745d]">
-                          Day {day.day}
+                          {t("Day")} {day.day}
                         </p>
                         <h3 className="mt-1 text-[14px] font-semibold text-[#303b32]">
                           {day.title}

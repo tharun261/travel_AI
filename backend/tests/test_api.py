@@ -96,6 +96,70 @@ def test_health_reports_provider_configuration_without_exposing_keys() -> None:
     assert "google-test-key" not in response.text
 
 
+def test_signup_login_and_logout_use_http_only_sessions(tmp_path) -> None:
+    settings = Settings(auth_database_path=tmp_path / "accounts.sqlite3")
+    sign_up_payload = {
+        "name": "Sreejith",
+        "place": "Kochi",
+        "date_of_birth": "1998-06-15",
+        "gender": "prefer_not_to_say",
+        "identifier": "Traveler@Example.com",
+        "password": "a-strong-password",
+    }
+
+    with api_client(settings) as client:
+        created = client.post("/api/auth/signup", json=sign_up_payload)
+        assert created.status_code == 201
+        assert created.json()["identifier"] == "traveler@example.com"
+        assert created.json()["identifier_type"] == "email"
+        assert "httponly" in created.headers["set-cookie"].lower()
+        assert "password" not in created.json()
+
+        current = client.get("/api/auth/me")
+        assert current.status_code == 200
+        assert current.json()["name"] == "Sreejith"
+        assert isinstance(current.json()["age"], int)
+
+        logged_out = client.post("/api/auth/logout")
+        assert logged_out.status_code == 204
+        assert client.get("/api/auth/me").status_code == 401
+
+        signed_in = client.post(
+            "/api/auth/login",
+            json={
+                "identifier": "TRAVELER@example.com",
+                "password": "a-strong-password",
+            },
+        )
+        assert signed_in.status_code == 200
+        assert signed_in.json()["name"] == "Sreejith"
+
+
+def test_auth_rejects_duplicate_accounts_and_incorrect_password(tmp_path) -> None:
+    settings = Settings(auth_database_path=tmp_path / "accounts.sqlite3")
+    payload = {
+        "name": "Traveler",
+        "place": "Chennai",
+        "date_of_birth": "2000-01-02",
+        "gender": "woman",
+        "identifier": "+919876543210",
+        "password": "a-strong-password",
+    }
+
+    with api_client(settings) as client:
+        assert client.post("/api/auth/signup", json=payload).status_code == 201
+        duplicate = client.post("/api/auth/signup", json=payload)
+        assert duplicate.status_code == 409
+        incorrect_password = client.post(
+            "/api/auth/login",
+            json={
+                "identifier": "9876543210",
+                "password": "wrong-password",
+            },
+        )
+        assert incorrect_password.status_code == 401
+
+
 def test_places_search_explains_missing_geoapify_key() -> None:
     with api_client(Settings(geoapify_api_key="")) as client:
         response = client.get(

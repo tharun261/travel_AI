@@ -16,6 +16,7 @@ import { destinationSlug } from "@/lib/travel-data";
 import { MapPreview } from "@/components/map-preview";
 import { SiteHeader } from "@/components/site-header";
 import { requestBackend, type PlaceDetails } from "@/lib/backend-api";
+import { useTranslation } from "@/lib/translations";
 
 export function HotelDetail({
   location,
@@ -28,6 +29,7 @@ export function HotelDetail({
   geoapifyPlaceId?: string;
   searchQuery?: string;
 }) {
+  const { t } = useTranslation();
   const [placeDetails, setPlaceDetails] = useState<PlaceDetails | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(Boolean(geoapifyPlaceId));
@@ -39,15 +41,15 @@ export function HotelDetail({
         rating: placeDetails.rating?.toFixed(1) ?? "—",
         reviewCount:
           placeDetails.user_rating_count == null
-            ? "Google ratings unavailable"
-            : `${placeDetails.user_rating_count.toLocaleString()} Google ratings`,
+            ? t("Google ratings unavailable")
+            : `${placeDetails.user_rating_count.toLocaleString()} ${t("Google ratings")}`,
         price:
           placeDetails.price_level
             ?.replace("PRICE_LEVEL_", "")
-            .replaceAll("_", " ") ?? "Price unavailable",
-        address: placeDetails.address ?? "Address unavailable",
+            .replaceAll("_", " ") ?? t("Price unavailable"),
+        address: placeDetails.address ?? t("Address unavailable"),
         description:
-          placeDetails.editorial_summary ?? "Geoapify place listing.",
+          placeDetails.editorial_summary ?? t("Geoapify place listing."),
       }
     : hotel;
   const hotelMapQuery = placeDetails
@@ -92,8 +94,8 @@ export function HotelDetail({
       <SiteHeader />
 
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-7 sm:px-8 sm:pt-10">
-        <nav aria-label="Breadcrumb" className="mb-5 flex gap-2 text-[10px] text-[#8d90a2]">
-          <Link href="/" className="hover:text-[#56745d]">Home</Link>
+        <nav aria-label={t("Breadcrumb")} className="mb-5 flex gap-2 text-[10px] text-[#8d90a2]">
+          <Link href="/" className="hover:text-[#56745d]">{t("Home")}</Link>
           <span>/</span>
           <Link
             href={`/locations/${destinationSlug(destination.name)}${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ""}`}
@@ -113,7 +115,7 @@ export function HotelDetail({
             }}
           >
             <span className="absolute left-5 top-5 rounded-full border border-white/30 bg-white/85 px-3 py-1.5 text-[9px] font-bold tracking-[0.12em] text-[#665cdc] backdrop-blur">
-              {placeDetails ? "HYBRID HOTEL DETAILS" : geoapifyPlaceId ? "GEOAPIFY LISTING" : "SAMPLE HOTEL PROFILE"}
+              {placeDetails ? t("HYBRID HOTEL DETAILS") : geoapifyPlaceId ? t("GEOAPIFY LISTING") : t("SAMPLE HOTEL PROFILE")}
             </span>
             <div className="absolute bottom-6 left-6 right-6 text-white">
               <p className="text-[11px] font-medium text-white/75">
@@ -130,8 +132,8 @@ export function HotelDetail({
                 <Star size={14} fill="currentColor" className="text-[#f2b94b]" />
                 {activeHotel.rating === "—"
                   ? placeDetails
-                    ? "Rating unavailable"
-                    : "Not rated"
+                    ? t("Rating unavailable")
+                    : t("Not rated")
                   : activeHotel.rating}
               </span>
               <span className="text-[11px] text-[#9396a8]">{activeHotel.reviewCount}</span>
@@ -161,7 +163,7 @@ export function HotelDetail({
                 href={`tel:${placeDetails.national_phone_number}`}
                 className="mt-4 w-fit text-[11px] font-semibold text-[#6258d8] hover:underline"
               >
-                Call {placeDetails.national_phone_number}
+                {t("Call")} {placeDetails.national_phone_number}
               </a>
             )}
             {placeDetails?.website_uri && (
@@ -171,7 +173,7 @@ export function HotelDetail({
                 rel="noreferrer"
                 className="mt-3 inline-flex w-fit items-center gap-1.5 text-[11px] font-semibold text-[#6258d8] hover:underline"
               >
-                Official website <ArrowUpRight size={13} />
+                {t("Official website")} <ArrowUpRight size={13} />
               </a>
             )}
             {placeDetails?.google_maps_uri && (
@@ -181,7 +183,7 @@ export function HotelDetail({
                 rel="noreferrer"
                 className="mt-3 inline-flex w-fit items-center gap-1.5 text-[11px] font-semibold text-[#6258d8] hover:underline"
               >
-                View Google listing <ArrowUpRight size={13} />
+                {t("View Google listing")} <ArrowUpRight size={13} />
               </a>
             )}
             {placeDetails?.map_uri && (
@@ -191,12 +193,12 @@ export function HotelDetail({
                 rel="noreferrer"
                 className="mt-3 inline-flex w-fit items-center gap-1.5 text-[11px] font-semibold text-[#6258d8] hover:underline"
               >
-                View OpenStreetMap <ArrowUpRight size={13} />
+                {t("View OpenStreetMap")} <ArrowUpRight size={13} />
               </a>
             )}
             {placeDetails?.opening_hours && (
               <p className="mt-3 text-[11px] leading-5 text-[#777a8f]">
-                Hours listed in OpenStreetMap data: {placeDetails.opening_hours}
+                {t("Hours listed in OpenStreetMap data:")} {placeDetails.opening_hours}
               </p>
             )}
             {placeDetails?.google_enrichment_error && (
@@ -206,18 +208,17 @@ export function HotelDetail({
             )}
             {detailsLoading && (
               <p className="mt-4 animate-pulse text-[10px] font-semibold text-[#6b60df]">
-                Loading live hotel details…
+                {t("Loading live hotel details…")}
               </p>
             )}
             {detailsError && (
               <p role="alert" className="mt-4 rounded-xl border border-[#f1e6c8] bg-[#fffbf1] px-3.5 py-3 text-[10px] leading-5 text-[#8d7444]">
-                Could not load live hotel details: {detailsError}
+                {t("Could not load live hotel details:")} {t(detailsError)}
               </p>
             )}
             {!geoapifyPlaceId && (
               <p className="mt-5 rounded-xl border border-[#f1e6c8] bg-[#fffbf1] px-3.5 py-3 text-[10px] leading-5 text-[#8d7444]">
-                Preview only: ratings, prices, amenities, and menu items are sample
-                data and should be replaced with verified hotel information.
+                {t("Preview only: ratings, prices, amenities, and menu items are sample data and should be replaced with verified hotel information.")}
               </p>
             )}
           </div>
@@ -255,10 +256,10 @@ export function HotelDetail({
               </span>
               <div>
                 <p className="text-[9px] font-bold tracking-[0.14em] text-[#7770dc]">
-                  DINING
+                  {t("DINING")}
                 </p>
                 <h2 className="text-[18px] font-bold tracking-[-0.04em] text-[#2b2d47]">
-                  {geoapifyPlaceId ? "Menu information" : "Menu preview"}
+                  {geoapifyPlaceId ? t("Menu information") : t("Menu preview")}
                 </h2>
               </div>
             </div>
@@ -267,9 +268,9 @@ export function HotelDetail({
                 ? placeDetails.menu_note
                 : geoapifyPlaceId
                   ? detailsLoading
-                    ? "Checking for an official menu source…"
-                    : "Menu information is unavailable until live hotel details can be loaded."
-                  : "Sample menu ideas only. Menu availability, ingredients, and prices must be confirmed with the hotel."}
+                    ? t("Checking for an official menu source…")
+                    : t("Menu information is unavailable until live hotel details can be loaded.")
+                  : t("Sample menu ideas only. Menu availability, ingredients, and prices must be confirmed with the hotel.")}
             </p>
             <div className="mt-4 divide-y divide-[#f0f0f5]">
               {(placeDetails ? [] : hotel.menu).map((item) => (
@@ -299,27 +300,27 @@ export function HotelDetail({
                     rel="noreferrer"
                     className="font-semibold text-[#6258d8] hover:underline"
                   >
-                    View the menu from the official source
+                    {t("View the menu from the official source")}
                   </a>
                 ) : placeDetails?.website_uri ? (
                   <>
-                    No structured menu is available from the place providers. Check the{" "}
+                    {t("No structured menu is available from the place providers. Check the")}{" "}
                     <a
                       href={placeDetails.website_uri}
                       target="_blank"
                       rel="noreferrer"
                       className="font-semibold text-[#6258d8] hover:underline"
                     >
-                      official website
+                      {t("official website")}
                     </a>{" "}
-                    for current dining information.
+                    {t("for current dining information.")}
                   </>
                 ) : placeDetails ? (
-                  "No verified menu link is available. Contact the hotel to confirm current dining information."
+                  t("No verified menu link is available. Contact the hotel to confirm current dining information.")
                 ) : geoapifyPlaceId ? (
-                  "No live menu link is available. Check back after hotel details load."
+                  t("No live menu link is available. Check back after hotel details load.")
                 ) : (
-                  "Live menus and hotel reviews can be added when the data source is connected."
+                  t("Live menus and hotel reviews can be added when the data source is connected.")
                 )}
               </span>
             </div>
@@ -329,17 +330,17 @@ export function HotelDetail({
         {placeDetails && placeDetails.reviews.length > 0 && (
           <section className="mt-8 rounded-[22px] border border-[#e9eaf2] bg-white/90 p-5 shadow-[0_14px_40px_rgba(40,42,78,0.05)] sm:p-7" aria-labelledby="reviews-heading">
             <p className="text-[9px] font-bold tracking-[0.14em] text-[#7770dc]">
-              GUEST FEEDBACK
+              {t("GUEST FEEDBACK")}
             </p>
             <h2 id="reviews-heading" className="mt-1 text-[20px] font-bold tracking-[-0.04em] text-[#2b2d47]">
-              Google reviews
+              {t("Google reviews")}
             </h2>
             <div className="mt-4 grid gap-3 md:grid-cols-2">
               {placeDetails.reviews.map((review, index) => (
                 <article key={`${review.author_name ?? "guest"}-${index}`} className="rounded-2xl border border-[#ededf4] bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[11px] font-bold text-[#383a52]">
-                      {review.author_name || "Google reviewer"}
+                      {review.author_name || t("Google reviewer")}
                     </p>
                     {review.rating != null && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#6f7186]">
@@ -362,13 +363,13 @@ export function HotelDetail({
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e9eaf2] bg-white/80 p-4">
           <p className="text-[11px] text-[#85889b]">
-            Want to compare more stays in {destination.name}?
+            {t("Want to compare more stays in")} {destination.name}?
           </p>
           <Link
             href={`/locations/${destinationSlug(destination.name)}${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ""}#hotels-heading`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#f1efff] px-4 py-2.5 text-[10px] font-bold text-[#5c51db] transition hover:bg-[#e9e6ff]"
           >
-            See all hotels <ArrowUpRight size={13} />
+            {t("See all hotels")} <ArrowUpRight size={13} />
           </Link>
         </div>
       </div>

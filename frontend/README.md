@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TravelMate AI
 
-## Getting Started
+## Run locally on Windows
 
-First, run the development server:
+Start the FastAPI backend in one PowerShell terminal:
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+If the backend virtual environment has not been created yet:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Start the Next.js app in another terminal:
 
-## Learn More
+```powershell
+Set-Location frontend
+npm.cmd install
+npm.cmd run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open [http://localhost:3000](http://localhost:3000). The frontend uses
+`http://127.0.0.1:8000` as its default backend URL. Set
+`NEXT_PUBLIC_BACKEND_URL` in `frontend/.env.local` to override it.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Accounts and language
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Signing in is required to use the app. New accounts collect a name, place,
+date of birth, gender, email or mobile number, and password. Sign-in uses only
+the email or mobile number and password. Account records and hashed passwords
+are stored in the backend SQLite database at `backend/travelmate.sqlite3` by
+default; set `AUTH_DATABASE_PATH` to choose another location.
 
-## Deploy on Vercel
+Choose English, Hindi, or Tamil in the account page. The selection is saved in
+the browser and applied across the app. The Help page is available from the
+main navigation and account page. Account pages contain no travel wallet or
+payment features.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Checks
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m pytest -q
+
+Set-Location ..\frontend
+npm.cmd run lint
+npm.cmd run build
+```
