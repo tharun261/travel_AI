@@ -17,6 +17,11 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+Start Ollama before using itinerary generation or the AI assistant. On Windows,
+open the Ollama app; if its service is not running, start `ollama serve` in a
+separate terminal. Install the configured model once with
+`ollama pull qwen2.5:3b` and verify it appears in `ollama list`.
+
 Start the Next.js app in another terminal:
 
 ```powershell

@@ -69,7 +69,7 @@ class OllamaService:
             place_indices_schema["items"]["enum"] = list(range(len(candidates)))
         else:
             place_indices_schema["maxItems"] = 0
-        if general_tourism_question:
+        if general_tourism_question or intent is None:
             response_schema["properties"]["general_advice"]["minLength"] = 80
         try:
             response = await self.client.post(

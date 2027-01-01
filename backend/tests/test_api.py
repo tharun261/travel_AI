@@ -797,6 +797,7 @@ def test_chat_returns_general_guidance_without_generic_prefix() -> None:
         body = json.loads(request.content)
         assert "format" in body
         assert body["format"]["properties"]["place_indices"]["maxItems"] == 0
+        assert body["format"]["properties"]["general_advice"]["minLength"] == 80
         return httpx.Response(
             200,
             json={
